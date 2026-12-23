@@ -27,6 +27,11 @@ const _HAND_TILES_PER_ROW := 7
 # it too.
 var _session: GameSession
 
+# The file the game being played is saved to — each game has its own (see
+# SaveGame.new_save_path), listed by the start card's "Reprendre une
+# partie". Turn-based or free play, whichever is being played.
+var _save_path := ""
+
 # The free-play sandbox session (see free_play_session.gd), used INSTEAD
 # of `_session` when the player picks "Jeu libre" — at most one of the
 # two is ever non-null at a time (see `_is_free_play`).
@@ -107,9 +112,6 @@ var _discard_tray: DiscardTray = $Layout/Margin/Content/PlayArea/HandArea/HandBa
 # instead of a permanently-visible row, to leave more of a small phone
 # screen for the board itself — see `_on_options_pressed`.
 @onready var _new_game_button: Button = $Layout/Margin/Content/OptionsPanel/MenuItems/NewGameButton
-# "Sauvegarder la partie": keeps a copy of the game in progress (see
-# `_on_save_copy_pressed`).
-@onready var _save_copy_button: Button = %SaveCopyButton
 # "Comment jouer": the animated rules (see how_to_play_view.gd), opened
 # from the start menu or the ☰ menu, drawn over everything else.
 @onready var _how_to_play: HowToPlayView = $HowToPlay
@@ -237,11 +239,9 @@ func _ready() -> void:
 		_on_turn_action.bind(func() -> void: HandTiles.show_faces(_hand(), true))
 	)
 	_start_card.game_chosen.connect(_on_game_chosen)
-	_start_card.resume_chosen.connect(_on_resume_chosen)
 	_start_card.free_play_chosen.connect(_start_free_play)
 	_start_card.how_to_play_chosen.connect(_how_to_play.open)
 	_start_card.saved_game_chosen.connect(_on_saved_game_chosen)
-	_save_copy_button.pressed.connect(_on_save_copy_pressed)
 	_end_screen.replay_pressed.connect(_on_replay_pressed)
 	_end_screen.menu_pressed.connect(_start_new_game)
 	_new_game_button.pressed.connect(_on_new_game_pressed)
@@ -260,6 +260,10 @@ func _ready() -> void:
 	# visible at once, so both can safely feed the same handler.
 	_palette_view.tile_returned.connect(_on_hand_tile_returned)
 
+	# The one game and the one free play saved by versions up to 4.1 join
+	# the games in progress, before the start card lists them.
+	for path in SaveGame.OLD_SAVES:
+		SaveGame.adopt(path)
 	_return_to_start_menu()
 
 
@@ -403,6 +407,7 @@ func _on_hand_tile_returned(from_row: int, from_col: int) -> void:
 func _on_game_chosen(names: Array[String]) -> void:
 	var session := GameSession.new(names.size(), _dictionary())
 	session.player_names = names
+	_save_path = SaveGame.new_save_path()
 	_start_session(session)
 
 
@@ -411,48 +416,33 @@ func _on_replay_pressed() -> void:
 	var session := GameSession.new(_session.turns.number_of_players, _dictionary())
 	session.player_names = _session.player_names
 	_end_screen.hide()
+	# A new game: a file of its own (the one just finished is already gone,
+	# see `_begin_turn`).
+	_save_path = SaveGame.new_save_path()
 	_start_session(session)
 
 
-# "Reprendre la partie": whatever was played last — the turn-based game
-# saved as its last turn began (see `_begin_turn`), or free play or a
-# crossword, saved on every change (see `_refresh_views`). Should the
-# file be unreadable, it's deleted, and the button goes with it.
-func _on_resume_chosen() -> void:
-	var path := SaveGame.newest([SaveGame.AUTOSAVE_PATH, SaveGame.FREE_PLAY_PATH])
-	if path == SaveGame.FREE_PLAY_PATH:
+# A game in progress, from "Reprendre une partie"'s list (see
+# start_card.gd): turn-based, picked up at the start of the turn it was
+# saved at (see `_begin_turn`), or free play or a crossword, saved on
+# every change (see `_refresh_views`). Should its file be unreadable, it's
+# deleted, and it leaves the list.
+func _on_saved_game_chosen(path: String) -> void:
+	var summary := SaveGame.summary(path)
+	if summary.get("kind") == "free_play":
 		var session := SaveGame.load_free_play(path, _dictionary())
 		if session != null:
-			_show_free_play(session, SaveGame.summary(path).get("puzzle_index", -1))
+			_save_path = path
+			_show_free_play(session, summary["puzzle_index"])
 			return
 	else:
 		var loaded := SaveGame.load(path, _dictionary())
 		if loaded != null:
+			_save_path = path
 			_start_session(loaded)
 			return
 	DirAccess.remove_absolute(path)
 	_start_card.show_menu()
-
-
-# A game saved by hand, from the start card's list (see start_card.gd);
-# should its file be unreadable, back to the menu.
-func _on_saved_game_chosen(path: String) -> void:
-	var loaded := SaveGame.load(path, _dictionary())
-	if loaded == null:
-		_start_card.show_menu()
-		return
-	_start_session(loaded)
-
-
-# "Sauvegarder la partie" in the ☰ menu: keeps a copy of the game as its
-# current turn began (the autosave, see `_begin_turn`), to load again from
-# the start card ("Charger une partie") — say, to put a solo game aside
-# for a game with friends. The button says it worked, for a moment.
-func _on_save_copy_pressed() -> void:
-	var kept := SaveGame.keep_copy(SaveGame.AUTOSAVE_PATH, SaveGame.SAVES_DIR)
-	_save_copy_button.text = "Partie sauvegardée !" if kept else "Rien à sauvegarder"
-	await get_tree().create_timer(1.5).timeout
-	_save_copy_button.text = "Sauvegarder la partie"
 
 
 # Shows `session`, a new or resumed turn-based game, and starts its turn.
@@ -465,7 +455,6 @@ func _start_session(session: GameSession) -> void:
 	_discard_tray.visible = true
 	_reset_turn_button.visible = true
 	_hand_tools.visible = true
-	_save_copy_button.visible = true
 	_new_game_button.visible = true
 	_refresh_views()
 	_begin_turn()
@@ -505,10 +494,11 @@ func _is_free_play() -> bool:
 # play's sandbox — all 117 tiles, unrestricted placement, live scoring —
 # plus, for a crossword, its clues; `_refresh_views` checks the puzzle's
 # progress each time something changes. There's no turn to end and no
-# timer to run (EndTurnButton stays hidden). Always a fresh, empty board:
-# picking up a saved one is "Reprendre la partie"'s job (see
-# `_on_resume_chosen`).
+# timer to run (EndTurnButton stays hidden). Always a fresh, empty board,
+# in a file of its own: picking up a saved one is "Reprendre une
+# partie"'s job (see `_on_saved_game_chosen`).
 func _start_free_play(puzzle_index: int) -> void:
+	_save_path = SaveGame.new_save_path()
 	_show_free_play(FreePlaySession.new(_dictionary()), puzzle_index)
 
 
@@ -753,10 +743,10 @@ func _on_tile_unmarked_for_discard(tile: Tile) -> void:
 # `_on_handoff_play_pressed`). Solo play has nobody to hand over to, so it
 # skips straight to the timer. A game that just ended shows the end screen.
 func _begin_turn() -> void:
-	# Saved as each turn begins, for "Reprendre la partie"; once the game
+	# Saved as each turn begins, for "Reprendre une partie"; once the game
 	# is over, there's nothing left to pick up again.
 	if _session.is_game_over():
-		DirAccess.remove_absolute(SaveGame.AUTOSAVE_PATH)
+		DirAccess.remove_absolute(_save_path)
 		_turn_timer.stop()
 		if _session.board.is_complete():
 			# A full board: every tile hops, row after row, top to bottom.
@@ -769,7 +759,7 @@ func _begin_turn() -> void:
 		_sound_effects.play("game_end")
 		_end_screen.show_result(_session, _all_player_names())
 		return
-	SaveGame.save(_session, SaveGame.AUTOSAVE_PATH)
+	SaveGame.save(_session, _save_path)
 	if _session.turns.number_of_players == 1:
 		_restart_turn_timer()
 		return
@@ -856,10 +846,10 @@ func _refresh_views() -> void:
 	# Only a turn-based game is timed; free play has no time limit.
 	_game_clock.session = null if _is_free_play() else _session
 	if _is_free_play():
-		# Saved on every change, for "Reprendre la partie" (see
-		# `_on_resume_chosen`).
+		# Saved on every change, for "Reprendre une partie" (see
+		# `_on_saved_game_chosen`).
 		var puzzle_index := _crossword_puzzle.puzzle_index if _is_crossword() else -1
-		SaveGame.save_free_play(_free_play_session, puzzle_index)
+		SaveGame.save_free_play(_free_play_session, puzzle_index, _save_path)
 		_board_view.refresh(_free_play_session.board)
 		_palette_view.refresh(_free_play_session.available_tiles(), _board_view.cell_side())
 		_scoreboard.show_score(_free_play_session.current_score())
@@ -970,7 +960,6 @@ func _return_to_start_menu() -> void:
 	_discard_tray.visible = false
 	_reset_turn_button.visible = false
 	_hand_tools.visible = false
-	_save_copy_button.visible = false
 	_new_game_button.visible = false
 	_palette_view.visible = false
 	_clue_list_view.visible = false
