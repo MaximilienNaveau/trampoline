@@ -79,6 +79,7 @@ func _client(settings: String) -> OnlineClient:
 
 func _test_protocol_matches_server() -> void:
 	_check(OnlineClient.PROTOCOL == GameServer.PROTOCOL, "client and server speak the same protocol")
+	_check(OnlineClient.MAX_PLAYERS == GameServer.MAX_PLAYERS, "client and server agree on the player limit")
 
 
 func _test_first_hello_needs_a_name() -> void:

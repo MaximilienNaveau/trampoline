@@ -184,7 +184,7 @@ func _show_invitees() -> void:
 
 func _update_invite_button() -> void:
 	var count := _invited_names().size()
-	_invite_button.disabled = count < 1 or count > GameServer.MAX_PLAYERS - 1
+	_invite_button.disabled = count < 1 or count > OnlineClient.MAX_PLAYERS - 1
 
 
 func _invited_names() -> Array[String]:

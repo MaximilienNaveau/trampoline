@@ -7,6 +7,9 @@ extends Node
 const URL := "wss://arbre-mojo.synology.me:20301"
 # Must equal GameServer.PROTOCOL, or the server answers "update_required".
 const PROTOCOL := 1
+# Must equal GameServer.MAX_PLAYERS; copied because the server scripts are
+# left out of the game exports (export_presets.cfg exclude_filter).
+const MAX_PLAYERS := 4
 # `user://` is Godot's per-user writable folder (like ~/.local/share/<app>).
 const SETTINGS_PATH := "user://online.json"
 
