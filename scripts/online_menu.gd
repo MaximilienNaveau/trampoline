@@ -140,7 +140,9 @@ func _show_friends() -> void:
 func _show_blocked(blocked: Array) -> void:
 	_clear(_blocked_rows)
 	if not blocked.is_empty():
-		_row(_blocked_rows, "Bloqués :")
+		# A list title: `SectionLabel` (assets/theme.tres) is InkLabel with
+		# space above, to set the lists apart.
+		_row(_blocked_rows, "Bloqués :").get_child(0).theme_type_variation = &"SectionLabel"
 	for blocked_name: String in blocked:
 		_button(_row(_blocked_rows, blocked_name), "Débloquer", _act.bind("unblock", {"name": blocked_name}))
 

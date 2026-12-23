@@ -872,7 +872,7 @@ text="Ajouter"
 layout_mode=2
 
 [node name="GamesLabel" type="Label" parent="BoxLid/Box/Hinge/Lid/CardArea/Card/Items/Online/Scroll/Lists" unique_id=314912502]
-theme_type_variation=&"InkLabel"
+theme_type_variation=&"SectionLabel"
 layout_mode=2
 text="Parties :"
 
@@ -880,7 +880,7 @@ text="Parties :"
 layout_mode=2
 
 [node name="NewGameLabel" type="Label" parent="BoxLid/Box/Hinge/Lid/CardArea/Card/Items/Online/Scroll/Lists" unique_id=1140408304]
-theme_type_variation=&"InkLabel"
+theme_type_variation=&"SectionLabel"
 layout_mode=2
 text="Nouvelle partie :"
 
