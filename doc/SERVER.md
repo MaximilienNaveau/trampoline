@@ -9,6 +9,14 @@ It is the same Godot project, run without a window on
 `scenes/server.tscn`. The game's exports leave it out
 (`export_presets.cfg`).
 
+In the game, "En ligne" on the start card (`scripts/online_menu.gd`)
+connects through `scripts/online_client.gd` to
+`wss://arbre-mojo.synology.me:20301`, with a device key kept in
+`user://online.json`. A turn is sent as the list of moves made
+(`scripts/turn_recorder.gd`, `scripts/turn_actions.gd`), and each game
+is rebuilt from the server's view of it (`scripts/online_game.gd`).
+Online games are never saved on the device.
+
 The Synology package: `nix build .#server-spk`, see
 [../nas/README.md](../nas/README.md). Not done yet: online play in the
 game itself, and the network setup (DSM reverse proxy, Bbox).

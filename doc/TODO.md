@@ -51,10 +51,15 @@ each source and licence noted in an assets README.
       reverse proxy (the Let's Encrypt certificate) to the server; the
       Bbox's IPv6 firewall and IPv4 forwarding, DSM's firewall. Reached
       from a phone on 4G.
-- [ ] Online play in the game: "En ligne" on the start card, a name
-      chosen once, friends (add by name, filter, block), invitations,
-      online games in "Reprendre une partie", playing a turn and sending
-      it. Android then needs the INTERNET permission.
+- [x] Online play in the game: "En ligne" on the start card, a name
+      chosen once, friends (add by exact name, filter, remove, block and
+      unblock), invitations, the online games listed there (never in
+      "Reprendre une partie"), playing a turn and sending it, the others'
+      turns arriving while the game is open. Android has the INTERNET
+      permission.
+- [ ] The next release notes say that Android now asks for the Internet
+      (for online play only), and the store description's "aucune donnée
+      collectée" gets a word about the online name and friends list.
 
 ### 6. Later
 - [ ] Colour-blind players: the yellow and green faces differ mostly by
