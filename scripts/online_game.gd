@@ -43,8 +43,10 @@ static func session_from_view(view: Dictionary, dictionary: FrenchDictionary) ->
 		return null
 	var pool_size := TilePool.new().tiles.size()
 	var my_hand = hands.get(str(int(me)))
+	if not _fields_ok(game, int(me)):
+		return null
 	if (
-		counts.size() != int(game.get("number_of_players", -1))
+		counts.size() != int(game["number_of_players"])
 		or not my_hand is Array
 		or states.size() != pool_size
 		or board.size() != Board.ROWS
@@ -67,14 +69,13 @@ static func session_from_view(view: Dictionary, dictionary: FrenchDictionary) ->
 	var shown := seen.filter(func(i): return int(i) != -1).size()
 	if known.size() != shown:
 		return null
+	if known.keys().any(func(i): return i < 0 or i >= pool_size):
+		return null
 	# `range(pool_size)` minus the known ones: the hidden tiles.
 	var unknown := []
 	for index in range(pool_size):
 		if not known.has(index):
 			unknown.append(index)
-	if known.keys().any(func(i): return i < 0 or i >= pool_size):
-		return null
-
 	# Deal the hidden tiles: each other hand takes its count, the bag the rest.
 	var data: Dictionary = game.duplicate()
 	var all_hands := {str(int(me)): my_hand}
@@ -99,3 +100,36 @@ static func session_from_view(view: Dictionary, dictionary: FrenchDictionary) ->
 # JSON numbers arrive as floats, but a hand-made message might send an int.
 static func _is_number(value: Variant) -> bool:
 	return value is float or value is int
+
+
+# Whether the parts of `game` that SaveGame.from_data would trip over have
+# the right types and ranges (2 to 4 players, `me` and the current player
+# among them). Checking first keeps bad network data from raising engine
+# errors, which `is` tests alone can't catch inside from_data.
+static func _fields_ok(game: Dictionary, me: int) -> bool:
+	var players = game.get("number_of_players")
+	if not _is_number(players) or int(players) < 2 or int(players) > 4:
+		return false
+	if me < 0 or me >= int(players):
+		return false
+	var turns = game.get("turns")
+	var scoring = game.get("scoring")
+	if not turns is Dictionary or not scoring is Dictionary:
+		return false
+	# Every key restore_state reads, with the container type it iterates.
+	for key in ["scores", "finished"]:
+		if not turns.get(key) is Array or turns[key].size() != int(players):
+			return false
+	for key in ["line_bonus_claimed", "filled_count_at_turn_start"]:
+		if not scoring.get(key) is Array:
+			return false
+	if not turns.get("game_complete") is bool or not scoring.get("board_bonus_claimed") is bool:
+		return false
+	var current = turns.get("current_player_id")
+	if not _is_number(current) or int(current) < 0 or int(current) >= int(players):
+		return false
+	if game["tile_states"].any(func(state): return not state is bool):
+		return false
+	# Names are optional (older saves have none).
+	var names = game.get("player_names", [])
+	return names is Array and names.all(func(n): return n is String)

@@ -21,6 +21,7 @@ func _initialize() -> void:
 	_test_rebuild_four_players_end()
 	_test_waiting_game_is_null()
 	_test_malformed()
+	_test_bad_fields()
 
 	if _failures == 0:
 		print("\nAll checks passed.")
@@ -114,3 +115,20 @@ func _test_malformed() -> void:
 	view = _view_of(GameSession.new(2, _dictionary), 0)
 	view["game"]["board"] = "x"
 	_check(OnlineGame.session_from_view(view, _dictionary) == null, "bad board is null")
+
+
+# Each of these used to raise an engine error inside SaveGame.from_data.
+func _test_bad_fields() -> void:
+	var cases := {
+		"turns not a dictionary": func(g: Dictionary) -> void: g["turns"] = 3,
+		"scoring an array": func(g: Dictionary) -> void: g["scoring"] = [],
+		"string in tile_states": func(g: Dictionary) -> void: g["tile_states"][5] = "x",
+		"current player out of range": func(g: Dictionary) -> void: g["turns"]["current_player_id"] = 9,
+		"player_names not an array": func(g: Dictionary) -> void: g["player_names"] = 3,
+		"non-string name": func(g: Dictionary) -> void: g["player_names"] = [1, 2],
+		"too many players": func(g: Dictionary) -> void: g["number_of_players"] = 9,
+	}
+	for label in cases:
+		var view := _view_of(GameSession.new(2, _dictionary), 0)
+		cases[label].call(view["game"])
+		_check(OnlineGame.session_from_view(view, _dictionary) == null, label + " is null")
