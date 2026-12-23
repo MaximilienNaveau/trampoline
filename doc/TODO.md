@@ -44,10 +44,13 @@ each source and licence noted in an assets README.
 - [x] The server: accounts by chosen name, friends and who's online,
       invitations, games kept between turns, every turn replayed and
       checked, each player seeing only their own hand (doc/SERVER.md).
-- [ ] The Synology package (`.spk`) for the DS418.
-- [ ] The network: DSM's reverse proxy (wss, the Let's Encrypt
-      certificate of arbre-mojo.synology.me), the Bbox's IPv6 firewall
-      and IPv4 forwarding, DSM's firewall.
+- [x] The Synology package (`.spk`) for the DS418: `nix build
+      .#server-spk`, carrying its own glibc (nas/README.md). Installed
+      and running on the NAS.
+- [x] The network: `wss://arbre-mojo.synology.me:20301`, through DSM's
+      reverse proxy (the Let's Encrypt certificate) to the server; the
+      Bbox's IPv6 firewall and IPv4 forwarding, DSM's firewall. Reached
+      from a phone on 4G.
 - [ ] Online play in the game: "En ligne" on the start card, a name
       chosen once, friends (add by name, filter, block), invitations,
       online games in "Reprendre une partie", playing a turn and sending

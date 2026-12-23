@@ -180,6 +180,7 @@
               ./doc
               ./.github
               ./fastlane
+              ./nas
             ]
           );
         };
@@ -282,6 +283,68 @@
             ${command}
             touch "$out"
           '';
+        # The online server (doc/SERVER.md) as a Synology package for DSM 7
+        # on 64-bit ARM (nas/README.md), to install from Package Center: it
+        # runs as its own user and starts at boot. Godot's ARM64 build needs
+        # glibc 2.28 or newer, which DSM may not have, so the package
+        # carries nixpkgs' own (a few MB), written into the program as its
+        # loader and library path with patchelf. The archives have fixed
+        # dates and owners, like bougette's (~/devel/workspace_budget).
+        serverSpk =
+          let
+            serverExport = godotExport { name = "server"; preset = "Server"; file = "trampoline-server"; };
+            armGlibc = nixpkgs.legacyPackages.aarch64-linux.glibc;
+            # Where DSM installs the package's files.
+            target = "/var/packages/trampoline/target";
+            # The package's own build number: raise it for each new
+            # package of the same version, or DSM won't see an update.
+            build = "0002";
+          in
+          pkgs.runCommand "trampoline-server-spk-${version}"
+            {
+              nativeBuildInputs = [
+                pkgs.patchelf
+                pkgs.imagemagick
+                pkgs.gnutar
+                pkgs.gzip
+              ];
+            }
+            ''
+              work=$(mktemp -d)
+              mkdir -p "$work/payload/bin" "$work/payload/lib" "$work/spk"
+              cp ${serverExport}/trampoline-server ${serverExport}/trampoline-server.pck "$work/payload/bin/"
+              # Only what the program links to (objdump -p: NEEDED).
+              for lib in ld-linux-aarch64.so.1 libc.so.6 libm.so.6 libdl.so.2 libpthread.so.0 librt.so.1; do
+                cp -L ${armGlibc}/lib/$lib "$work/payload/lib/"
+              done
+              chmod -R u+w "$work/payload"
+              patchelf --set-interpreter ${target}/lib/ld-linux-aarch64.so.1 \
+                --set-rpath ${target}/lib "$work/payload/bin/trampoline-server"
+              cp -r ${./nas/scripts} "$work/spk/scripts"
+              cp -r ${./nas/conf} "$work/spk/conf"
+              chmod -R u+w "$work/spk"
+              magick ${./assets/icon/app_icon.png} -resize 64x64 "$work/spk/PACKAGE_ICON.PNG"
+              magick ${./assets/icon/app_icon.png} -resize 256x256 "$work/spk/PACKAGE_ICON_256.PNG"
+              flags="--sort=name --owner=0 --group=0 --numeric-owner --mtime=@1"
+              tar $flags -C "$work/payload" -cf - . | gzip -n > "$work/spk/package.tgz"
+              cat > "$work/spk/INFO" <<EOF
+              package="trampoline"
+              version="${version}-${build}"
+              os_min_ver="7.0-40000"
+              arch="armv8 rtd1296"
+              displayname="Trampoline"
+              description="Server for Trampoline, the word game: keeps the online games between turns and checks every turn."
+              description_fre="Serveur de Trampoline, le jeu de mots : garde les parties en ligne entre les tours et vérifie chaque tour."
+              maintainer="Maximilien Naveau"
+              maintainer_url="https://github.com/MaximilienNaveau/trampoline"
+              support_url="https://github.com/MaximilienNaveau/trampoline/issues"
+              thirdparty="yes"
+              ctl_stop="yes"
+              EOF
+              mkdir -p "$out"
+              tar $flags -C "$work/spk" -cf "$out/trampoline-server-${version}.spk" \
+                INFO package.tgz scripts conf PACKAGE_ICON.PNG PACKAGE_ICON_256.PNG
+            '';
       in
       {
         # `nix develop` drops you into a shell with a `godot4` binary on
@@ -298,6 +361,7 @@
 
         packages = exports // {
           inherit audio;
+          server-spk = serverSpk;
           godot-editor-fdroid = godotAndroid.editor;
           godot-android-template = godotAndroid.template;
           default = exports.linux;
