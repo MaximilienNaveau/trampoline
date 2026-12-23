@@ -136,6 +136,16 @@ static func mark_crossword_solved(puzzle_index: int, path := SOLVED_PATH) -> voi
 # via the OS rather than hardcoding); a plain absolute path works too.
 # Returns false if the file couldn't be opened for writing.
 static func save(session: GameSession, path: String) -> bool:
+	var file := FileAccess.open(path, FileAccess.WRITE)
+	if file == null:
+		return false
+	file.store_string(JSON.stringify(to_data(session)))
+	return true
+
+
+# `session`'s entire state as plain data (what `save` writes, and what the
+# online server stores and sends, see scripts/server/game_server.gd).
+static func to_data(session: GameSession) -> Dictionary:
 	var tile_index := _build_tile_index(session.pool)
 
 	var tile_states := []
@@ -174,12 +184,7 @@ static func save(session: GameSession, path: String) -> bool:
 		"ended_by_time": session.ended_by_time,
 		"player_names": session.player_names,
 	}
-
-	var file := FileAccess.open(path, FileAccess.WRITE)
-	if file == null:
-		return false
-	file.store_string(JSON.stringify(data))
-	return true
+	return data
 
 
 # Reconstructs a GameSession from a file written by `save`. `dictionary`
@@ -193,10 +198,18 @@ static func load(path: String, dictionary: FrenchDictionary = null) -> GameSessi
 	var file := FileAccess.open(path, FileAccess.READ)
 	if file == null:
 		return null
+	return from_data(JSON.parse_string(file.get_as_text()), dictionary)
 
-	var data = JSON.parse_string(file.get_as_text())
-	if data == null:
+
+# Rebuilds a GameSession from `data`, as `to_data` made it (or as read
+# back from JSON). Returns null if `data` isn't such a dictionary.
+static func from_data(data: Variant, dictionary: FrenchDictionary = null) -> GameSession:
+	# `Variant` is GDScript's "any type", like Python's untyped values.
+	if not data is Dictionary:
 		return null
+	for key in ["number_of_players", "tile_states", "board", "undrawn", "hands", "turns", "scoring"]:
+		if not data.has(key):
+			return null
 
 	# GameSession's normal constructor deals a fresh hand to everyone and
 	# shuffles a new bag — every bit of that gets overwritten below.

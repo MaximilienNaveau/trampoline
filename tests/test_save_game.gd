@@ -26,6 +26,7 @@ func _initialize() -> void:
 	_test_load_missing_file_returns_null()
 	_test_free_play_round_trip()
 	_test_solved_crosswords()
+	_test_data_round_trip()
 	_test_saved_games()
 
 	if _failures == 0:
@@ -176,3 +177,24 @@ func _test_saved_games() -> void:
 	for listed in SaveGame.saved_games(dir):
 		DirAccess.remove_absolute(listed["path"])
 	DirAccess.remove_absolute(dir)
+
+
+# A game as plain data (SaveGame.to_data/from_data, what the online server
+# stores and sends) survives a trip through JSON text; anything else isn't
+# taken for a game.
+func _test_data_round_trip() -> void:
+	var session := GameSession.new(3, _dictionary)
+	session.player_names = ["alice", "bob", "chloe"]
+	session.turns.set_player_score(1, 12)
+	var text := JSON.stringify(SaveGame.to_data(session))
+	var loaded := SaveGame.from_data(JSON.parse_string(text), _dictionary)
+	_check(loaded != null, "data: a game comes back from JSON")
+	_check(loaded.turns.all_player_scores() == [0, 12, 0], "...with its scores")
+	_check(loaded.player_names == session.player_names, "...its players")
+	_check(
+		loaded.bag.hand(2).size() == session.bag.hand(2).size()
+		and loaded.bag.remaining_count() == session.bag.remaining_count(),
+		"...its hands and bag"
+	)
+	_check(SaveGame.from_data({}) == null, "data: an empty dictionary isn't a game")
+	_check(SaveGame.from_data("text") == null, "...nor is text")
