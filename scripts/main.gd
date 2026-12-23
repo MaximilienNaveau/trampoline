@@ -10,7 +10,8 @@
 # start the free-play sandbox (see `_start_free_play`/
 # free_play_session.gd), which uses `_free_play_session` in `_session`'s
 # place. Everything that needs one or the other stays hidden until then
-# (see `_start_session`/`_return_to_start_menu`).
+# (see `_start_session`/`_return_to_start_menu`). An online game (see
+# `_open_online_game`) is a turn-based game the server keeps.
 extends Control
 
 # How long the end-turn notification takes to fade in/out (see
@@ -86,6 +87,18 @@ var _timer_enabled: bool = false
 # `_ready`: a node, so its `_process` reads the socket every frame).
 @onready var _online_menu: OnlineMenu = $BoxLid/Box/Hinge/Lid/CardArea/Card/Items/Online
 var _online_client := OnlineClient.new()
+# The online game on screen, by its server id; "" for a game on this
+# device. Played like a local game, except: no save file (the server keeps
+# it), no handing the device over, and the hand shown is always mine.
+var _online_game := ""
+# What the server last sent about it (see OnlineGame): whose turn, my place…
+var _online_view: Dictionary
+# The game's play time when that view arrived: my turn's seconds are what
+# it has gained since (see `_on_end_turn_pressed`).
+var _online_play_time := 0.0
+# Game id -> the session as this device last showed it, to recap what the
+# others scored meanwhile (see `_begin_turn`). Kept while the app runs.
+var _online_last_seen := {}
 # The board with the hand (or palette and clue list) beside or under it:
 # its layout is play_area.gd's job, main.gd only says which orientation
 # (see `_update_play_area_orientation` below).
@@ -112,7 +125,9 @@ var _discard_tray: DiscardTray = $Layout/Margin/Content/PlayArea/HandArea/HandBa
 # pushing the board down, and disappears on its own after
 # `_end_turn_message_timer` runs out (see `_set_end_turn_message` below).
 # `_end_turn_banner` is the whole colored box, `_end_turn_message` is just
-# its text.
+# its text. Its `z_index` (1 in main.tscn, 0 by default) draws it over
+# the nodes declared after it too — the box lid, the end screen — so an
+# online error shows wherever it happens.
 @onready var _end_turn_banner: PanelContainer = $EndTurnMessage
 @onready var _end_turn_message: Label = $EndTurnMessage/Text
 @onready var _end_turn_message_timer: Timer = $EndTurnMessageTimer
@@ -253,6 +268,8 @@ func _ready() -> void:
 	# `add_child` puts the client in the scene tree, under Main.
 	add_child(_online_client)
 	_online_menu.client = _online_client
+	_online_menu.game_opened.connect(_open_online_game)
+	_online_client.game_updated.connect(_on_online_game_updated)
 	_end_screen.replay_pressed.connect(_on_replay_pressed)
 	_end_screen.menu_pressed.connect(_start_new_game)
 	_new_game_button.pressed.connect(_on_new_game_pressed)
@@ -456,6 +473,55 @@ func _on_saved_game_chosen(path: String) -> void:
 	_start_card.show_menu()
 
 
+# A game from the online menu's list (see online_menu.gd), or the one on
+# screen fetched again: asks the server for it, then shows it. A game not
+# started yet (no board) stays in the menu. On failure, what's on screen
+# stays as it was.
+func _open_online_game(game_id: String) -> void:
+	# "" when coming from the menu, else the game on screen.
+	var shown := _online_game
+	var view := await _online_request("get_game", {"game": game_id})
+	# Left the game (or opened another) while waiting: too late.
+	if _online_game != shown:
+		return
+	if view.get("error") == "unreachable":
+		_set_end_turn_message("Connexion impossible")
+	elif not view.has("error"):
+		_show_online_view(game_id, view)
+
+
+# Shows game `game_id` as `view` has it (see OnlineGame), rebuilt from
+# scratch: a turn under way starts over from the server's state.
+func _show_online_view(game_id: String, view: Dictionary) -> void:
+	var session := OnlineGame.session_from_view(view, _dictionary())
+	if session == null:
+		return
+	_online_game = game_id
+	_online_view = view
+	_online_play_time = session.play_time
+	_start_session(session)
+
+
+# The server says one of my games changed (pushed: see OnlineClient). The
+# one on screen is fetched again — unless its points are being counted
+# (`_input_blocker`), or my turn has moves a rebuild would wipe (sending
+# them will tell). The online menu deals with the others.
+func _on_online_game_updated(game_id: String) -> void:
+	if game_id != _online_game or _input_blocker.visible:
+		return
+	if _can_play() and not _turn.actions.is_empty():
+		return
+	_open_online_game(game_id)
+
+
+# `_online_client.request`, after connecting again if the connection
+# dropped meanwhile (the phone slept…). A coroutine: callers `await` it.
+func _online_request(type: String, fields: Dictionary) -> Dictionary:
+	if not _online_client.is_online():
+		await _online_client.connect_as()
+	return await _online_client.request(type, fields)
+
+
 # Shows `session`, a new or resumed turn-based game, and starts its turn.
 func _start_session(session: GameSession) -> void:
 	_session = session
@@ -564,6 +630,11 @@ func _is_crossword() -> bool:
 func _on_new_game_pressed() -> void:
 	_options_panel.visible = false
 	_sound_panel.visible = false
+	# Online, nothing to ask: the server keeps the game (only a turn in
+	# progress starts over next time).
+	if _online_game != "":
+		_start_new_game()
+		return
 	_new_game_confirm_dialog.popup_centered()
 
 
@@ -572,10 +643,15 @@ func _on_new_game_pressed() -> void:
 # to NewGameConfirmDialog's `confirmed` signal (its built-in OK button,
 # relabeled "Quitter" in scenes/main.tscn).
 func _start_new_game() -> void:
+	var was_online := _online_game != ""
+	_online_game = ""
 	_session = null
 	_free_play_session = null
 	_crossword_puzzle = null
 	_return_to_start_menu()
+	# Back from an online game: to the online menu, its games listed again.
+	if was_online:
+		_start_card.show_online()
 
 
 # Called when the options button ("☰") is pressed — just shows/hides
@@ -622,7 +698,8 @@ func _on_timer_toggle_toggled(enabled: bool) -> void:
 func _restart_turn_timer() -> void:
 	if not _timer_enabled or _session == null:
 		return
-	_turn_timer_label.visible = true
+	# Online, only my own turns show it.
+	_turn_timer_label.visible = _can_play()
 	_turn_timer.start()
 
 
@@ -658,6 +735,7 @@ func _is_play_clock_running() -> bool:
 		and not _how_to_play.visible
 		and not _box_lid.visible
 		and not _new_game_confirm_dialog.visible
+		and _can_play()
 	)
 
 
@@ -673,9 +751,6 @@ func _on_end_turn_pressed() -> void:
 		_board_view.shake_errors()
 		_sound_effects.play("word_invalid")
 		return
-	_sound_effects.play(_turn_end_sound(_session.turn_bonuses()))
-	# So the recap between turns can show what this turn changed.
-	_score_recap.remember_scores(_session)
 	# The turn's points float into the score BEFORE it ends: once it has,
 	# the next player's hand would show (see `_begin_turn`). Nothing can
 	# change in the meantime (see `_input_blocker`), so the turn checked
@@ -683,12 +758,38 @@ func _on_end_turn_pressed() -> void:
 	# until the next player presses "C'est moi !".
 	_input_blocker.visible = true
 	_input_blocker.grab_focus()
+	# Online, the server replays the turn's actions and ends it (see
+	# TurnActions); `seconds` is the time this turn played. Its answer is
+	# the game's new state, or why it refused.
+	var view := {}
+	if _online_game != "":
+		var seconds := _session.play_time - _online_play_time
+		var fields := {"game": _online_game, "actions": _turn.actions, "seconds": seconds}
+		view = await _online_request("submit_turn", fields)
+		if view.has("error"):
+			_input_blocker.visible = false
+			if view["error"] == "unreachable":
+				_set_end_turn_message("Connexion impossible")
+				return
+			_set_end_turn_message("Tour refusé par le serveur.")
+			# Shows the game as the server has it (maybe finished meanwhile).
+			_open_online_game(_online_game)
+			return
+	_sound_effects.play(_turn_end_sound(_session.turn_bonuses()))
+	# So the recap between turns can show what this turn changed.
+	_score_recap.remember_scores(_session)
 	# The words the points come from hop, letter after letter.
 	_board_view.hop(_session.turn_start.scored_cells(_session.board, _session.dictionary), 0.03)
 	await _scoreboard.play_turn_end(_session.turn_points(), _session.turn_bonuses())
 	_input_blocker.visible = false
-	_session.end_turn()
 	_set_end_turn_message("")
+	if _online_game != "":
+		# No recap of my own turn (see `_begin_turn`): forgetting the last
+		# state seen makes the new one the next recap's starting point.
+		_online_last_seen.erase(_online_game)
+		_show_online_view(_online_game, view)
+		return
+	_session.end_turn()
 	_begin_turn()
 	_refresh_views()
 
@@ -712,9 +813,21 @@ func _on_turn_action(action: Callable) -> void:
 	_refresh_views()
 
 
-# The current player's hand (see TileBag.hand), the live array.
+# The hand shown (see `_viewer_id`), the live array (see TileBag.hand).
 func _hand() -> Array[Tile]:
-	return _session.bag.hand(_session.turns.current_player_id())
+	return _session.bag.hand(_viewer_id())
+
+
+# Whose hand is shown: on this device, the current player's; online,
+# always mine.
+func _viewer_id() -> int:
+	return OnlineGame.my_id(_online_view) if _online_game != "" else _session.turns.current_player_id()
+
+
+# Whether the turn under way may be played here: always on this device;
+# online, only on my turn.
+func _can_play() -> bool:
+	return _online_game == "" or OnlineGame.is_my_turn(_online_view)
 
 
 # A hand tile dropped elsewhere in the hand, just before `before` (null:
@@ -759,7 +872,8 @@ func _begin_turn() -> void:
 	# Saved as each turn begins, for "Reprendre une partie"; once the game
 	# is over, there's nothing left to pick up again.
 	if _session.is_game_over():
-		DirAccess.remove_absolute(_save_path)
+		if _online_game == "":
+			DirAccess.remove_absolute(_save_path)
 		_turn_timer.stop()
 		if _session.board.is_complete():
 			# A full board: every tile hops, row after row, top to bottom.
@@ -770,13 +884,27 @@ func _begin_turn() -> void:
 			_board_view.hop(cells, 0.012)
 			await get_tree().create_timer(1.8).timeout
 		_sound_effects.play("game_end")
-		_end_screen.show_result(_session, _all_player_names())
+		# Online, "Rejouer" is hidden: a new game is made from the online menu.
+		_end_screen.show_result(_session, _all_player_names(), _online_game == "")
 		return
-	SaveGame.save(_session, _save_path)
-	if _session.turns.number_of_players == 1:
-		_restart_turn_timer()
-		return
+	if _online_game != "":
+		# Online, nobody hands the device over: the handoff screen only
+		# shows, as a recap, if the others scored since I last saw this game
+		# (not on its first opening in this run).
+		var seen: GameSession = _online_last_seen.get(_online_game)
+		_online_last_seen[_online_game] = _session
+		if seen == null or seen.turns.all_player_scores() == _session.turns.all_player_scores():
+			_restart_turn_timer()
+			return
+		_score_recap.remember_scores(seen)
+	else:
+		SaveGame.save(_session, _save_path)
+		if _session.turns.number_of_players == 1:
+			_restart_turn_timer()
+			return
 	_handoff_player_name.text = _player_name(_session.turns.current_player_id())
+	# Online on someone else's turn, its button just closes the recap.
+	_handoff_play_button.text = "C'est moi !" if _can_play() else "OK"
 	_score_recap.show_scores(_session, _all_player_names())
 	_handoff_screen.visible = true
 	# Paused while the device changes hands, so passing it around doesn't
@@ -856,6 +984,13 @@ func _refresh_views() -> void:
 	# Also re-checked here, not only on PlayArea moving: starting or
 	# leaving a turn-based game changes whether the hand needs room.
 	_update_board_height_budget()
+	# Online, while someone else plays, the board, hand, tray and hand
+	# tools ignore the mouse (touches included) and the keyboard focus:
+	# `*_behavior_recursive` switches it off for a node and every node
+	# under it at once (a Godot 4.5+ property; INHERITED undoes it).
+	var play := _can_play()
+	_play_area.mouse_behavior_recursive = MOUSE_BEHAVIOR_INHERITED if play else MOUSE_BEHAVIOR_DISABLED
+	_play_area.focus_behavior_recursive = FOCUS_BEHAVIOR_INHERITED if play else FOCUS_BEHAVIOR_DISABLED
 	# Only a turn-based game is timed; free play has no time limit.
 	_game_clock.session = null if _is_free_play() else _session
 	if _is_free_play():
@@ -994,6 +1129,12 @@ func _return_to_start_menu() -> void:
 
 # Once the game is over (see game_session.gd's `is_game_over`), there's
 # no turn left to end: "Fin du tour" is disabled. The end screen says the
-# rest (see `_begin_turn`).
+# rest (see `_begin_turn`). Online, on someone else's turn, too; the
+# status line then says whose turn it is.
 func _update_game_over_banner() -> void:
-	_end_turn_button.disabled = _session.is_game_over()
+	_end_turn_button.disabled = _session.is_game_over() or not _can_play()
+	# Online, someone else's turn: nothing to reset, and who's playing.
+	_reset_turn_button.disabled = not _can_play()
+	var waiting := not _can_play() and not _session.is_game_over()
+	var current := _player_name(_session.turns.current_player_id())
+	_set_status_text(_game_over_banner, "Au tour de %s" % current if waiting else "")

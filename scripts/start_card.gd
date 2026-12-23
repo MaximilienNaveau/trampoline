@@ -59,7 +59,7 @@ func _ready() -> void:
 	_resume_button.pressed.connect(_show_saved_games)
 	$StartMenu/HowToPlayButton.pressed.connect(how_to_play_chosen.emit)
 	$SavedGames/BackButton.pressed.connect(show_menu)
-	$StartMenu/OnlineButton.pressed.connect(_show_online)
+	$StartMenu/OnlineButton.pressed.connect(show_online)
 	_online.back.connect(show_menu)
 	$StartMenu/FreePlayButton.pressed.connect(free_play_chosen.emit.bind(-1))
 	# The 10 crossword buttons, each reporting its index in
@@ -124,8 +124,9 @@ func _show_saved_games() -> void:
 		row.add_child(delete_button)
 
 
-# "En ligne": the online menu instead of the start menu.
-func _show_online() -> void:
+# "En ligne": the online menu instead of the start menu. Also how main.gd
+# comes back from an online game.
+func show_online() -> void:
 	_start_menu.visible = false
 	_online.open()
 
