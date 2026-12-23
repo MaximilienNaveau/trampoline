@@ -19,6 +19,7 @@ func _initialize() -> void:
 
 	_test_rebuild_two_players()
 	_test_rebuild_four_players_end()
+	_test_finished_game_is_over()
 	_test_waiting_game_is_null()
 	_test_malformed()
 	_test_bad_fields()
@@ -96,6 +97,15 @@ func _test_rebuild_four_players_end() -> void:
 	if rebuilt != null:
 		_check(rebuilt.bag.remaining_count() == 0 and rebuilt.bag.hand(3).is_empty(), "empty bag and hand")
 		_check(rebuilt.bag.hand(0).size() == original.bag.hand(0).size(), "counts match")
+
+
+func _test_finished_game_is_over() -> void:
+	var view := _view_of(GameSession.new(2, _dictionary), 0)
+	view["online"]["status"] = "finished"
+	var rebuilt := OnlineGame.session_from_view(view, _dictionary)
+	_check(rebuilt != null and rebuilt.is_game_over(), "a game ended early is over")
+	_check(rebuilt != null and not rebuilt.winner_ids().is_empty(), "and has winners")
+	_check(view["game"]["turns"]["game_complete"] == false, "the view itself is left untouched")
 
 
 func _test_waiting_game_is_null() -> void:

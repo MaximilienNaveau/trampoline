@@ -94,6 +94,14 @@ static func session_from_view(view: Dictionary, dictionary: FrenchDictionary) ->
 		return null
 	data["hands"] = all_hands
 	data["undrawn"] = unknown.slice(next)
+	# A game stopped with `end_game` is finished on the server, its data
+	# left as it was: it's over all the same, scores as they stand. `str()`
+	# first, since comparing a number with a String is a script error.
+	var online = view.get("online")
+	if online is Dictionary and str(online.get("status")) == "finished":
+		# A copy, so the view's own `turns` is left untouched.
+		data["turns"] = data["turns"].duplicate()
+		data["turns"]["game_complete"] = true
 	return SaveGame.from_data(data, dictionary)
 
 
