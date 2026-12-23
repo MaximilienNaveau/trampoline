@@ -1,0 +1,132 @@
+# The online client against a real server on this machine, runnable via:
+#   godot4 --headless --path . --script tests/test_online_client.gd
+extends SceneTree
+
+const _DIR := "user://test_online_client"
+const _SETTINGS := "user://test_online_client_a.json"
+const _SETTINGS_B := "user://test_online_client_b.json"
+const _ServerNode := preload("res://scripts/server/server.gd")
+
+var _failures := 0
+var _server_node: Node
+var _port := 47391
+var _pump: Node
+
+
+# Calls the server node's `_process` each frame, as the scene tree would if
+# it were in the tree (it isn't: its `_ready` reads the command line).
+class _Pump extends Node:
+	var target: Node
+
+	func _process(delta: float) -> void:
+		target._process(delta)
+
+
+func _check(condition: bool, message: String) -> void:
+	if condition:
+		print("PASS: ", message)
+	else:
+		print("FAIL: ", message)
+		_failures += 1
+
+
+func _initialize() -> void:
+	# The root is only inside the tree from the first frame on, which nodes
+	# need for `get_tree()`.
+	await process_frame
+	_start_server()
+	_test_protocol_matches_server()
+	await _test_first_hello_needs_a_name()
+	await _test_second_run_reconnects()
+	await _test_request_reply()
+	await _test_push()
+	await _test_unreachable_server()
+
+	_pump.free()
+	_server_node.free()
+	for path in [_SETTINGS, _SETTINGS_B]:
+		DirAccess.remove_absolute(path)
+	for file in DirAccess.get_files_at(_DIR):
+		DirAccess.remove_absolute(_DIR.path_join(file))
+	DirAccess.remove_absolute(_DIR.path_join("games"))
+	DirAccess.remove_absolute(_DIR)
+	if _failures == 0:
+		print("\nAll checks passed.")
+	else:
+		print("\n", _failures, " check(s) failed.")
+	quit(1 if _failures > 0 else 0)
+
+
+func _start_server() -> void:
+	_server_node = _ServerNode.new()
+	while not _server_node.listen(_port, GameServer.new(_DIR, FrenchDictionary.new())):
+		_port += 1
+	_pump = _Pump.new()
+	_pump.target = _server_node
+	root.add_child(_pump)
+
+
+# A client on the test server, saving to `settings`, in the tree so its
+# `_process` runs.
+func _client(settings: String) -> OnlineClient:
+	var client := OnlineClient.new()
+	client.url = "ws://127.0.0.1:%d" % _port
+	client.settings_path = settings
+	root.add_child(client)
+	return client
+
+
+func _test_protocol_matches_server() -> void:
+	_check(OnlineClient.PROTOCOL == GameServer.PROTOCOL, "client and server speak the same protocol")
+
+
+func _test_first_hello_needs_a_name() -> void:
+	var client := _client(_SETTINGS)
+	_check(await client.connect_as() == "unknown_key", "first hello without a name: unknown_key")
+	_check(await client.connect_as("Zoé") == "", "...with a name: in")
+	_check(client.saved_name() == "Zoé", "the name is saved")
+	var json := JSON.new()
+	json.parse(FileAccess.get_file_as_string(_SETTINGS))
+	var key: String = json.data["key"]
+	_check(key.length() == 64 and key.is_valid_hex_number(), "the settings file holds a 64-hex key")
+	client.queue_free()
+
+
+func _test_second_run_reconnects() -> void:
+	var client := _client(_SETTINGS)
+	_check(await client.connect_as() == "", "a new client with the same settings reconnects")
+	client.queue_free()
+
+
+func _test_request_reply() -> void:
+	var client := _client(_SETTINGS)
+	await client.connect_as()
+	var reply := await client.request("list_friends")
+	_check(reply.get("friends") == [] and reply.has("id"), "list_friends: an empty friends list with its id")
+	client.queue_free()
+
+
+func _test_push() -> void:
+	var a := _client(_SETTINGS)
+	var b := _client(_SETTINGS_B)
+	await a.connect_as()
+	await b.connect_as("Bob")
+	var pushed := []
+	b.game_updated.connect(pushed.append)
+	await a.request("add_friend", {"name": "Bob"})
+	await a.request("create_game", {"players": ["Bob"]})
+	for i in range(30):
+		await process_frame
+	_check(pushed.size() > 0, "the invited player's client gets game_updated")
+	a.queue_free()
+	b.queue_free()
+
+
+func _test_unreachable_server() -> void:
+	var client := _client(_SETTINGS)
+	client.url = "ws://127.0.0.1:1"
+	client.timeout_seconds = 1.0
+	var started := Time.get_ticks_msec()
+	_check(await client.connect_as() == "unreachable", "a closed port: unreachable")
+	_check(Time.get_ticks_msec() - started < 3000, "...within about the timeout")
+	client.queue_free()
