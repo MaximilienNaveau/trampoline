@@ -83,7 +83,7 @@ func handle(client: Dictionary, request: Variant) -> Array[Dictionary]:
 	var name = request.get("name")
 	match type:
 		"list_friends":
-			return [_reply(id, {"friends": _list_friends(me)})]
+			return [_reply(id, {"friends": _list_friends(me), "blocked": accounts.blocked_by(me)})]
 		"add_friend":
 			if not name is String:
 				return [_error(id, "bad_request")]

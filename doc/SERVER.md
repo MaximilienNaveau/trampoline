@@ -58,7 +58,8 @@ Nothing else: no IP addresses, no email, no logs of who played when.
 - **Who sees whom:** adding a friend is one-way and silent. Whether
   someone is online is only shown between mutual friends: they added each
   other, or played together. A blocked player can't invite the player who
-  blocked them.
+  blocked them. `list_friends` also lists the names you blocked, so the
+  app can offer to unblock them.
 - **Limits:**
   - 50 new accounts a day across the whole server;
   - per account and per day, 30 friends added and 30 invitations sent;

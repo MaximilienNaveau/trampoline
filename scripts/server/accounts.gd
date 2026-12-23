@@ -166,6 +166,15 @@ func friends_of(me: String) -> Array[Dictionary]:
 	return listed
 
 
+# The display names `me` has blocked, sorted by name.
+func blocked_by(me: String) -> Array[String]:
+	var names: Array[String] = []
+	for key in _account(me)["blocked"]:
+		names.append(_accounts[key]["name"])
+	names.sort_custom(func(a: String, b: String) -> bool: return a.naturalnocasecmp_to(b) < 0)
+	return names
+
+
 # Whether `me` may invite `name` into a game: `name` is in `me`'s friends,
 # isn't shut out, and hasn't blocked `me`.
 func can_invite(me: String, name: String) -> bool:

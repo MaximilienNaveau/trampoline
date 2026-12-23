@@ -31,6 +31,8 @@ func _initialize() -> void:
 	_remove_dir(_DIR)
 	_test_game_flow()
 	_remove_dir(_DIR)
+	_test_blocked_listed()
+	_remove_dir(_DIR)
 
 	if _failures == 0:
 		print("\nAll checks passed.")
@@ -146,6 +148,25 @@ func _word_in_hand(a_session: GameSession, word: String) -> Array[int]:
 					indexes.append(a_session.pool.tiles.find(tile))
 					found = true
 	return indexes
+
+
+# list_friends also tells whom I blocked (by display name), not among
+# my friends any more.
+func _test_blocked_listed() -> void:
+	var server := GameServer.new(_DIR, _dictionary)
+	server.clock = func() -> float: return _now
+	var a := {}
+	var b := {}
+	_send(server, a, {"type": "hello", "id": 1, "protocol": 1, "key": _key(0), "name": "Ann"})
+	_send(server, b, {"type": "hello", "id": 1, "protocol": 1, "key": _key(1), "name": "Bea"})
+	_send(server, a, {"type": "add_friend", "id": 2, "name": "Bea"})
+	_send(server, a, {"type": "block", "id": 3, "name": "bea"})
+	var reply := _reply(_send(server, a, {"type": "list_friends", "id": 4}))
+	_check(reply["blocked"] == ["Bea"], "Ann blocked Bea: listed under Bea's display name")
+	_check(reply["friends"].is_empty(), "...and no longer among the friends")
+	_send(server, a, {"type": "unblock", "id": 5, "name": "Bea"})
+	reply = _reply(_send(server, a, {"type": "list_friends", "id": 6}))
+	_check(reply["blocked"] == [], "unblocked: not listed any more")
 
 
 func _test_game_flow() -> void:

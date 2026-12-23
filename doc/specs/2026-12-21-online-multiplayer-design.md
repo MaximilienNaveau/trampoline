@@ -197,7 +197,7 @@ refused. **(call — exact field names left to the builder)**
 | Request | Reply |
 |---|---|
 | `hello {protocol, key, name?}` | `ok {name}`; `update_required`; `unknown_key` (no account: send again with a name); `bad_name`, `name_taken`, `too_many_accounts` (creating one); `revoked` |
-| `list_friends` | my friends: name, mutual, online (if mutual) |
+| `list_friends` | my friends: name, mutual, online (if mutual); and `blocked`: the names I blocked |
 | `add_friend {name}` / `remove_friend {name}` | ok, `unknown_name`, `too_many_adds` |
 | `block {name}` / `unblock {name}` | ok, `unknown_name` |
 | `list_games` | my games and invitations: id, status (or `invited`), players, invited, creator, scores, whose turn |
