@@ -96,6 +96,10 @@ var _online_view: Dictionary
 # The game's play time when that view arrived: my turn's seconds are what
 # it has gained since (see `_on_end_turn_pressed`).
 var _online_play_time := 0.0
+# The server said the game on screen changed while my turn's points were
+# being counted: it is fetched again once they are (the server's answer to
+# my turn may already be out of date, e.g. the next player was quick).
+var _online_update_missed := false
 # Game id -> the session as this device last showed it, to recap what the
 # others scored meanwhile (see `_begin_turn`). Kept while the app runs.
 var _online_last_seen := {}
@@ -505,11 +509,15 @@ func _show_online_view(game_id: String, view: Dictionary) -> void:
 
 
 # The server says one of my games changed (pushed: see OnlineClient). The
-# one on screen is fetched again — unless its points are being counted
-# (`_input_blocker`), or my turn has moves a rebuild would wipe (sending
-# them will tell). The online menu deals with the others.
+# one on screen is fetched again — later if its points are being counted
+# (`_input_blocker`, see `_online_update_missed`), never if my turn has
+# moves a rebuild would wipe (sending them will tell). The online menu
+# deals with the others.
 func _on_online_game_updated(game_id: String) -> void:
-	if game_id != _online_game or _input_blocker.visible:
+	if game_id != _online_game:
+		return
+	if _input_blocker.visible:
+		_online_update_missed = true
 		return
 	if _can_play() and not _turn.actions.is_empty():
 		return
@@ -760,6 +768,7 @@ func _on_end_turn_pressed() -> void:
 	# until the next player presses "C'est moi !".
 	_input_blocker.visible = true
 	_input_blocker.grab_focus()
+	_online_update_missed = false
 	# Online, the server replays the turn's actions and ends it (see
 	# TurnActions); `seconds` is the time this turn played. Its answer is
 	# the game's new state, or why it refused.
@@ -790,6 +799,8 @@ func _on_end_turn_pressed() -> void:
 		# state seen makes the new one the next recap's starting point.
 		_online_last_seen.erase(_online_game)
 		_show_online_view(_online_game, view)
+		if _online_update_missed:
+			_open_online_game(_online_game)
 		return
 	_session.end_turn()
 	_begin_turn()
