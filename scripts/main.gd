@@ -127,7 +127,9 @@ var _discard_tray: DiscardTray = $Layout/Margin/Content/PlayArea/HandArea/HandBa
 # `_end_turn_banner` is the whole colored box, `_end_turn_message` is just
 # its text. Its `z_index` (1 in main.tscn, 0 by default) draws it over
 # the nodes declared after it too — the box lid, the end screen — so an
-# online error shows wherever it happens.
+# online error shows wherever it happens. Its `mouse_filter` is "ignore"
+# (2 in main.tscn): taps go through it to the buttons underneath, since a
+# message only to be read must never swallow a tap meant for the game.
 @onready var _end_turn_banner: PanelContainer = $EndTurnMessage
 @onready var _end_turn_message: Label = $EndTurnMessage/Text
 @onready var _end_turn_message_timer: Timer = $EndTurnMessageTimer
