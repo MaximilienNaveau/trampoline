@@ -1,0 +1,84 @@
+# The online server
+
+The server of online play. Anyone with the game makes an account by
+choosing a name. Players add their friends by exact name and invite them
+into games, which the server keeps between turns. It replays and checks
+every turn with the game's own rules. The design is in
+[specs/2026-12-21-online-multiplayer-design.md](specs/2026-12-21-online-multiplayer-design.md).
+It is the same Godot project, run without a window on
+`scenes/server.tscn`. The game's exports leave it out
+(`export_presets.cfg`).
+
+The Synology package: `nix build .#server-spk`, see
+[../nas/README.md](../nas/README.md). Not done yet: online play in the
+game itself, and the network setup (DSM reverse proxy, Bbox).
+
+## Commands
+
+From the repository root (`godot4` is in `nix develop`). Everything after
+`--` is the server's:
+
+```sh
+# Serve, on 127.0.0.1 only (DSM's reverse proxy faces the Internet):
+godot4 --headless --path . res://scenes/server.tscn -- serve --port 47300 --data DIR
+
+# Shut an account out (an offensive name, an abuser). The name stays taken.
+godot4 --headless --path . res://scenes/server.tscn -- revoke NAME --data DIR
+
+# Every account, the revoked ones marked.
+godot4 --headless --path . res://scenes/server.tscn -- list --data DIR
+```
+
+- `--port` defaults to 47300.
+- `--data` defaults to `user://server`, which on Linux is
+  `~/.local/share/godot/app_userdata/trampoline/server`.
+- A name is 2 to 20 letters (accents included), digits, spaces or
+  dashes, starting and ending with a letter or digit. Names are unique
+  whatever their case.
+
+## What it stores
+
+- `DIR/accounts.json`: each account's name, the SHA-256 of its device
+  key (never the key itself), its friends and blocked names, and today's
+  counters for the limits below.
+- `DIR/games/<id>.json`: one file per game: who plays, its state, when it
+  last changed.
+  - Games are written to a temporary file and then renamed, so a crash
+    never leaves half a game.
+  - A finished game is deleted 30 days after it ends.
+
+Nothing else: no IP addresses, no email, no logs of who played when.
+
+## What it checks
+
+- **Access:** every connection first says `hello` with its device key. A
+  new key also needs a name, which creates its account. A client with
+  another protocol number is told to update, and a revoked account is
+  turned away.
+- **Who sees whom:** adding a friend is one-way and silent. Whether
+  someone is online is only shown between mutual friends: they added each
+  other, or played together. A blocked player can't invite the player who
+  blocked them.
+- **Limits:**
+  - 50 new accounts a day across the whole server;
+  - per account and per day, 30 friends added and 30 invitations sent;
+  - 20 unfinished games per player;
+  - 200 connections at once.
+- **Hidden information:** the hands and the bag. Each player only receives
+  their own hand, the other players' tile counts, and how many tiles are
+  left in the bag (not their order).
+- **Turns:** each turn is a list of actions (`scripts/turn_actions.gd`)
+  replayed on the stored game with `GameSession`, as in the game.
+  - A turn that's malformed or breaks a rule is refused, and the stored
+    game doesn't change.
+  - The time a turn adds to the one-hour clock is capped at the time since
+    that player opened the game.
+- **Malformed messages** are refused (`bad_request`) and change nothing.
+
+## Tests
+
+```sh
+godot4 --headless --path . --script tests/test_turn_actions.gd
+godot4 --headless --path . --script tests/test_server.gd         # the protocol, no socket
+godot4 --headless --path . --script tests/test_server_socket.gd  # over a real WebSocket
+```

@@ -40,7 +40,20 @@ each source and licence noted in an assets README.
       so a long hand wastes some height), a tablet, and landscape.
 - [ ] Performance on an older phone (animations, the felt's grain).
 
-### 5. Later
+### 5. Online play (doc/specs/2026-12-21-online-multiplayer-design.md)
+- [x] The server: accounts by chosen name, friends and who's online,
+      invitations, games kept between turns, every turn replayed and
+      checked, each player seeing only their own hand (doc/SERVER.md).
+- [ ] The Synology package (`.spk`) for the DS418.
+- [ ] The network: DSM's reverse proxy (wss, the Let's Encrypt
+      certificate of arbre-mojo.synology.me), the Bbox's IPv6 firewall
+      and IPv4 forwarding, DSM's firewall.
+- [ ] Online play in the game: "En ligne" on the start card, a name
+      chosen once, friends (add by name, filter, block), invitations,
+      online games in "Reprendre une partie", playing a turn and sending
+      it. Android then needs the INTERNET permission.
+
+### 6. Later
 - [ ] Colour-blind players: the yellow and green faces differ mostly by
       hue (the corner square helps). A pattern, or a lightness gap between
       the two, would make them tell apart without colour.
