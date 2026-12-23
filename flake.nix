@@ -298,7 +298,7 @@
             target = "/var/packages/trampoline/target";
             # The package's own build number: raise it for each new
             # package of the same version, or DSM won't see an update.
-            build = "0002";
+            build = "0003";
           in
           pkgs.runCommand "trampoline-server-spk-${version}"
             {
