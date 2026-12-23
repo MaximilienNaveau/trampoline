@@ -83,7 +83,7 @@ func _show_connection(error: String) -> void:
 	_name_form.visible = error in ["unknown_key", "bad_name", "name_taken"]
 	_scroll.visible = error == ""
 	if error == "unknown_key":
-		_status.text = "Choisis ton nom de joueur :"
+		_status.text = "Ton nom de joueur :"
 	elif error != "":
 		_status.text = _ERRORS.get(error, error)
 	else:
