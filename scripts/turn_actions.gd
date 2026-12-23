@@ -7,7 +7,9 @@
 # both sides, so they can't disagree on what a turn is worth.
 #
 # The actions, one Dictionary each:
-#   {"type": "place", "row", "col", "tile"}       GameSession.place_tile
+#   {"type": "place", "row", "col", "tile", "front"}   GameSession.place_tile
+#       ("front", a bool, is the face the tile shows when put down; left
+#       out, the tile keeps the face it has)
 #   {"type": "remove", "row", "col"}              GameSession.remove_tile
 #   {"type": "move", "from_row", "from_col", "to_row", "to_col"}
 #   {"type": "move_block", "cells": [[col, row], …], "offset": [cols, rows]}
@@ -40,7 +42,14 @@ static func _apply_one(session: GameSession, action: Dictionary) -> bool:
 			var row := _int(action.get("row"), Board.ROWS)
 			var col := _int(action.get("col"), Board.COLUMNS)
 			var tile := _tile(session, action.get("tile"))
-			return row >= 0 and col >= 0 and tile != null and session.place_tile(row, col, tile)
+			if row < 0 or col < 0 or tile == null:
+				return false
+			# `front` is optional, but when it's there it must be a bool.
+			if action.has("front"):
+				if not action["front"] is bool:
+					return false
+				tile.set_showing_front(action["front"])
+			return session.place_tile(row, col, tile)
 		"remove":
 			var row := _int(action.get("row"), Board.ROWS)
 			var col := _int(action.get("col"), Board.COLUMNS)

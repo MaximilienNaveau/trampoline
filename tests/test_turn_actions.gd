@@ -21,6 +21,7 @@ func _initialize() -> void:
 	_test_refused_actions()
 	_test_malformed_actions()
 	_test_reset_and_discard()
+	_test_place_keeps_face()
 
 	if _failures == 0:
 		print("\nAll checks passed.")
@@ -128,3 +129,19 @@ func _test_reset_and_discard() -> void:
 		"marking a tile to give back is accepted"
 	)
 	_check(session.marked_for_discard() == [tile], "...and marks it")
+
+
+# A tile flipped in the hand before it's placed lands on the board with
+# that face: the `front` of the place action says which.
+func _test_place_keeps_face() -> void:
+	var session := GameSession.new(2, _dictionary)
+	# The copy is made before the flip, so its tile still shows its front.
+	var copy := SaveGame.from_data(SaveGame.to_data(session), _dictionary)
+	var tile: Tile = session.bag.hand(0)[0]
+	tile.flip()
+	var index := session.pool.tiles.find(tile)
+	var action := {"type": "place", "row": 0, "col": 0, "tile": index, "front": tile.is_showing_front()}
+	_check(TurnActions.apply(copy, [action]), "a place with a face is accepted")
+	_check(not copy.board.tile_at(0, 0).is_showing_front(), "...and the tile shows that face")
+	action["front"] = "yes"
+	_check(not TurnActions.apply(copy, [action]), "a face that isn't a bool is refused")

@@ -37,6 +37,10 @@ var _save_path := ""
 # two is ever non-null at a time (see `_is_free_play`).
 var _free_play_session: FreePlaySession
 
+# Writes down what the player does this turn (see turn_recorder.gd): turn-
+# based play goes through it instead of `_session`. Set in `_begin_turn`.
+var _turn: TurnRecorder
+
 # The active crossword puzzle (see crossword_puzzle.gd), used ALONGSIDE
 # `_free_play_session` when the player picks "Mots croisés" — crossword
 # mode is free play's exact same sandbox mechanics, plus this overlay
@@ -227,7 +231,7 @@ func _ready() -> void:
 	_hand_view.tile_reordered.connect(_on_hand_tile_reordered)
 	# Each button runs its own small anonymous function (`func() -> void:
 	# ...`, like a Python `lambda`), see `_on_turn_action`.
-	_reset_turn_button.pressed.connect(_on_turn_action.bind(func() -> void: _session.reset_turn()))
+	_reset_turn_button.pressed.connect(_on_turn_action.bind(func() -> void: _turn.reset_turn()))
 	var tools := _hand_tools
 	tools.get_node("SortButton").pressed.connect(
 		_on_turn_action.bind(func() -> void: HandTiles.sort(_hand()))
@@ -275,7 +279,7 @@ func _on_board_tile_dropped(row: int, col: int, tile: Tile) -> void:
 	if _is_free_play():
 		_free_play_session.place_tile(row, col, tile)
 	else:
-		_session.place_tile(row, col, tile)
+		_turn.place_tile(row, col, tile)
 	_sound_effects.play("tile_drop")
 	_refresh_views()
 
@@ -287,7 +291,7 @@ func _on_board_tile_moved(from_row: int, from_col: int, to_row: int, to_col: int
 	if _is_free_play():
 		_free_play_session.move_tile(from_row, from_col, to_row, to_col)
 	else:
-		_session.move_tile(from_row, from_col, to_row, to_col)
+		_turn.move_tile(from_row, from_col, to_row, to_col)
 	_sound_effects.play("tile_drop")
 	_refresh_views()
 
@@ -299,7 +303,7 @@ func _on_board_tiles_moved(cells: Array[Vector2i], offset: Vector2i) -> void:
 	if _is_free_play():
 		_free_play_session.move_tiles(cells, offset)
 	else:
-		_session.move_tiles(cells, offset)
+		_turn.move_tiles(cells, offset)
 	_sound_effects.play("tile_drop")
 	_refresh_views()
 
@@ -312,7 +316,7 @@ func _on_board_tile_flipped(row: int, col: int) -> void:
 	if _is_free_play():
 		_free_play_session.flip_tile(row, col)
 	else:
-		_session.flip_tile(row, col)
+		_turn.flip_tile(row, col)
 	_sound_effects.play("tile_flip")
 	_refresh_views()
 
@@ -397,7 +401,7 @@ func _on_hand_tile_returned(from_row: int, from_col: int) -> void:
 	if _is_free_play():
 		_free_play_session.remove_tile(from_row, from_col)
 	else:
-		_session.remove_tile(from_row, from_col)
+		_turn.remove_tile(from_row, from_col)
 	_sound_effects.play("tile_drop")
 	_refresh_views()
 
@@ -725,14 +729,14 @@ func _on_how_to_play_menu_pressed() -> void:
 # A hand tile dragged into the discard tray: it'll go back to the bag
 # when the turn ends.
 func _on_tile_marked_for_discard(tile: Tile) -> void:
-	_session.set_marked_for_discard(tile, true)
+	_turn.set_marked_for_discard(tile, true)
 	_refresh_views()
 
 
 # A tile dragged from the discard tray back into the hand: keep it after
 # all.
 func _on_tile_unmarked_for_discard(tile: Tile) -> void:
-	_session.set_marked_for_discard(tile, false)
+	_turn.set_marked_for_discard(tile, false)
 	_refresh_views()
 
 
@@ -743,6 +747,8 @@ func _on_tile_unmarked_for_discard(tile: Tile) -> void:
 # `_on_handoff_play_pressed`). Solo play has nobody to hand over to, so it
 # skips straight to the timer. A game that just ended shows the end screen.
 func _begin_turn() -> void:
+	# A fresh recorder for the new turn, with an empty action list.
+	_turn = TurnRecorder.new(_session)
 	# Saved as each turn begins, for "Reprendre une partie"; once the game
 	# is over, there's nothing left to pick up again.
 	if _session.is_game_over():
