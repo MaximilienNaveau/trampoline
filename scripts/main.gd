@@ -82,6 +82,10 @@ var _timer_enabled: bool = false
 # screen edge.
 # The start menu on the box lid (see start_card.gd).
 @onready var _start_card: Control = $BoxLid/Box/Hinge/Lid/CardArea/Card/Items
+# Its "En ligne" menu, and the connection to the server it uses (created in
+# `_ready`: a node, so its `_process` reads the socket every frame).
+@onready var _online_menu: OnlineMenu = $BoxLid/Box/Hinge/Lid/CardArea/Card/Items/Online
+var _online_client := OnlineClient.new()
 # The board with the hand (or palette and clue list) beside or under it:
 # its layout is play_area.gd's job, main.gd only says which orientation
 # (see `_update_play_area_orientation` below).
@@ -246,6 +250,9 @@ func _ready() -> void:
 	_start_card.free_play_chosen.connect(_start_free_play)
 	_start_card.how_to_play_chosen.connect(_how_to_play.open)
 	_start_card.saved_game_chosen.connect(_on_saved_game_chosen)
+	# `add_child` puts the client in the scene tree, under Main.
+	add_child(_online_client)
+	_online_menu.client = _online_client
 	_end_screen.replay_pressed.connect(_on_replay_pressed)
 	_end_screen.menu_pressed.connect(_start_new_game)
 	_new_game_button.pressed.connect(_on_new_game_pressed)

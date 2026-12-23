@@ -1,0 +1,58 @@
+# Standalone checks for online_menu.gd's static helpers, runnable via:
+#   godot4 --headless --path . --script tests/test_online_menu.gd
+extends SceneTree
+
+var _failures := 0
+
+
+func _check(condition: bool, message: String) -> void:
+	if condition:
+		print("PASS: ", message)
+	else:
+		print("FAIL: ", message)
+		_failures += 1
+
+
+func _initialize() -> void:
+	_test_sorted_friends()
+	_test_describe_game()
+
+	if _failures == 0:
+		print("\nAll checks passed.")
+	else:
+		print("\n", _failures, " check(s) failed.")
+	quit(1 if _failures > 0 else 0)
+
+
+# The names of `friends`, in order.
+func _names(friends: Array) -> Array:
+	return friends.map(func(friend: Dictionary) -> String: return friend["name"])
+
+
+func _test_sorted_friends() -> void:
+	var friends := [
+		{"name": "zoé", "mutual": true, "online": false},
+		{"name": "Bob", "mutual": false, "online": false},
+		{"name": "Max", "mutual": true, "online": true},
+		{"name": "Léa", "mutual": true, "online": false},
+		{"name": "Anne", "mutual": false, "online": false},
+	]
+	_check(
+		_names(OnlineMenu.sorted_friends(friends, "")) == ["Max", "Léa", "zoé", "Anne", "Bob"],
+		"online first, then mutual, then by name, case ignored"
+	)
+	_check(_names(OnlineMenu.sorted_friends(friends, "A")) == ["Max", "Léa", "Anne"], "the filter keeps names containing it, case ignored")
+	_check(OnlineMenu.sorted_friends(friends, "xyz").is_empty(), "nothing matches: empty")
+
+
+func _test_describe_game() -> void:
+	var invitation := {"status": "invited", "creator": "Max", "players": ["Max"], "invited": ["Moi", "Zoé"], "scores": [], "current": -1}
+	_check(OnlineMenu.describe_game(invitation, "Moi") == "Invitation de Max", "an invitation names its creator")
+	var waiting := {"status": "waiting", "creator": "Moi", "players": ["Moi"], "invited": ["Léa", "Zoé"], "scores": [], "current": -1}
+	_check(OnlineMenu.describe_game(waiting, "Moi") == "En attente de Léa, Zoé", "a waiting game names who has yet to answer")
+	var playing := {"status": "playing", "creator": "Max", "players": ["Max", "Zoé"], "invited": [], "scores": [12, 8], "current": 0}
+	_check(OnlineMenu.describe_game(playing, "Max") == "À toi de jouer · Max 12, Zoé 8", "my turn, then the scores")
+	_check(OnlineMenu.describe_game(playing, "Zoé") == "Au tour de Max · Max 12, Zoé 8", "someone else's turn")
+	var finished := playing.duplicate()
+	finished["status"] = "finished"
+	_check(OnlineMenu.describe_game(finished, "Zoé") == "Terminée · Max 12, Zoé 8", "a finished game, then the scores")

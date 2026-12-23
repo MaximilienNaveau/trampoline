@@ -1,6 +1,6 @@
 # The cream card on the box lid (see box_lid.gd): the title, the tagline,
 # and the start menu — "Reprendre une partie" (then the list of games in
-# progress), how many players (then their names),
+# progress), "En ligne" (see online_menu.gd), how many players (then their names),
 # "Jeu libre", the crosswords, "Comment jouer". It only reports what the
 # player chose, through its signals; main.gd starts it.
 #
@@ -35,6 +35,8 @@ var _player_count := 0
 @onready var _saved_games: Control = $SavedGames
 @onready var _saved_scroll: ScrollContainer = $SavedGames/Scroll
 @onready var _saved_list: VBoxContainer = $SavedGames/Scroll/List
+# "En ligne": friends and games on the server (see online_menu.gd).
+@onready var _online: OnlineMenu = $Online
 # The 4 name fields, indexed 0..3 to match player_id — only the first
 # `_player_count` of them are shown (see `_on_player_count_chosen`).
 @onready var _name_edits: Array[LineEdit] = [
@@ -57,6 +59,8 @@ func _ready() -> void:
 	_resume_button.pressed.connect(_show_saved_games)
 	$StartMenu/HowToPlayButton.pressed.connect(how_to_play_chosen.emit)
 	$SavedGames/BackButton.pressed.connect(show_menu)
+	$StartMenu/OnlineButton.pressed.connect(_show_online)
+	_online.back.connect(show_menu)
 	$StartMenu/FreePlayButton.pressed.connect(free_play_chosen.emit.bind(-1))
 	# The 10 crossword buttons, each reporting its index in
 	# CrosswordPuzzles.PUZZLES (see crossword_puzzles.gd).
@@ -75,6 +79,7 @@ func show_menu() -> void:
 		node.visible = true
 	_name_entry.visible = false
 	_saved_games.visible = false
+	_online.visible = false
 	_resume_button.visible = not SaveGame.saved_games().is_empty()
 	var solved := SaveGame.solved_crosswords()
 	for i in range(CrosswordPuzzles.PUZZLES.size()):
@@ -84,7 +89,7 @@ func show_menu() -> void:
 
 # Hides it all, as the lid opens on a game.
 func close() -> void:
-	for node: Control in [$Title, $Tagline, _start_menu, _name_entry, _saved_games]:
+	for node: Control in [$Title, $Tagline, _start_menu, _name_entry, _saved_games, _online]:
 		node.visible = false
 
 
@@ -117,6 +122,12 @@ func _show_saved_games() -> void:
 		delete_button.accessibility_name = "Supprimer cette partie"
 		delete_button.pressed.connect(_delete_saved_game.bind(game["path"]))
 		row.add_child(delete_button)
+
+
+# "En ligne": the online menu instead of the start menu.
+func _show_online() -> void:
+	_start_menu.visible = false
+	_online.open()
 
 
 # Deletes the game saved at `path`, and lists the others again.

@@ -51,12 +51,20 @@ func connect_as(wanted_name: String = "") -> String:
 		# 32 random bytes as 64 hex characters: the device's secret key.
 		_key = Crypto.new().generate_random_bytes(32).hex_encode()
 	if not is_online():
-		_socket = WebSocketPeer.new()
-		_socket.connect_to_url(url)
+		# A second call while the first is still opening the socket waits
+		# for that same socket rather than opening another.
+		if _socket == null or _socket.get_ready_state() != WebSocketPeer.STATE_CONNECTING:
+			_socket = WebSocketPeer.new()
+			_socket.connect_to_url(url)
 		var deadline := Time.get_ticks_msec() + timeout_seconds * 1000.0
 		# `_process` (below) polls the socket each frame; here we just wait.
 		while not is_online():
-			if _socket.get_ready_state() == WebSocketPeer.STATE_CLOSED or Time.get_ticks_msec() > deadline:
+			# null: another call waiting on the same socket gave up first.
+			if (
+				_socket == null
+				or _socket.get_ready_state() == WebSocketPeer.STATE_CLOSED
+				or Time.get_ticks_msec() > deadline
+			):
 				_socket = null
 				return "unreachable"
 			await get_tree().process_frame
@@ -127,4 +135,8 @@ func _load_settings() -> void:
 
 func _save_settings() -> void:
 	var file := FileAccess.open(settings_path, FileAccess.WRITE)
+	# null when the file can't be written (full disk…): then the key is
+	# only kept until the game quits.
+	if file == null:
+		return
 	file.store_string(JSON.stringify({"key": _key, "name": _name}))

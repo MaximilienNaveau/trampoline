@@ -38,6 +38,7 @@ func _initialize() -> void:
 	_test_protocol_matches_server()
 	await _test_first_hello_needs_a_name()
 	await _test_second_run_reconnects()
+	await _test_connect_twice_while_connecting()
 	await _test_request_reply()
 	await _test_push()
 	await _test_unreachable_server()
@@ -95,6 +96,22 @@ func _test_first_hello_needs_a_name() -> void:
 func _test_second_run_reconnects() -> void:
 	var client := _client(_SETTINGS)
 	_check(await client.connect_as() == "", "a new client with the same settings reconnects")
+	client.queue_free()
+
+
+func _test_connect_twice_while_connecting() -> void:
+	var client := _client(_SETTINGS)
+	var results := []
+	# Not awaited: each call runs until its first wait, so both are
+	# connecting at once (like two Python tasks started on one event loop).
+	var connect := func() -> void: results.append(await client.connect_as())
+	connect.call()
+	var socket: WebSocketPeer = client._socket
+	connect.call()
+	_check(client._socket == socket, "a second connect while connecting reuses the socket")
+	while results.size() < 2:
+		await process_frame
+	_check(results == ["", ""], "...and both get in")
 	client.queue_free()
 
 
