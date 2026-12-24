@@ -205,10 +205,17 @@ func _name_line() -> String:
 	return "Ton nom : " + client.saved_name()
 
 
-# A game of mine changed on the server: list again, if on screen.
+# A game of mine changed on the server, or the app is back from the
+# background: list again, if on screen. No page shown means the connection
+# had failed (see `_show_connection`): it is tried again from the start.
 func _on_game_updated(_game_id: String) -> void:
-	if visible and not _name_form.visible:
+	if not visible or _name_form.visible:
+		return
+	var pages: Array[Control] = [_games_page, _new_game_page, _picker_page, _manage_page]
+	if pages.any(func(page: Control) -> bool: return page.visible):
 		await _refresh()
+	else:
+		_show_connection(await client.connect_as())
 
 
 # Sends one request (add a friend, block, accept…), shows its error if
