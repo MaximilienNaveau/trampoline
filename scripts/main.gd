@@ -802,13 +802,21 @@ func _on_end_turn_pressed() -> void:
 	var view := {}
 	if _online_game != "":
 		var seconds := _session.play_time - _online_play_time
-		var fields := {"game": _online_game, "actions": _turn.actions, "seconds": seconds}
+		var fields := {
+			"game": _online_game,
+			"actions": _turn.actions,
+			"seconds": seconds,
+			# The turns played in the game this turn was played on (see
+			# GameServer._submit_turn): a send for a game moved on is refused.
+			"turns_played": _online_view["online"].get("turns_played", 0),
+		}
 		view = await _online_client.request("submit_turn", fields)
 		if view.has("error"):
 			_input_blocker.visible = false
-			# "not_your_turn": an earlier send of this turn probably counted
-			# (its answer was lost), so no refusal to show, just the game.
-			if view["error"] != "not_your_turn":
+			# An earlier send of this turn probably counted (its answer was
+			# lost): "not_your_turn", or "game_changed" once my turn is back.
+			# No refusal to show then, just the game.
+			if not view["error"] in ["not_your_turn", "game_changed"]:
 				_set_end_turn_message(OnlineMenu.error_text(view["error"]))
 			if view["error"] == "unreachable":
 				return
