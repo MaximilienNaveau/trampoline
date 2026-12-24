@@ -920,6 +920,15 @@ layout_mode=2
 [node name="Blocked" type="VBoxContainer" parent="BoxLid/Box/Hinge/Lid/CardArea/Card/Items/Online/Manage/Scroll/Lists" unique_id=100031541]
 layout_mode=2
 
+[node name="EndGameDialog" type="ConfirmationDialog" parent="BoxLid/Box/Hinge/Lid/CardArea/Card/Items/Online" unique_id=322929131]
+title="Arrêter la partie"
+initial_position=2
+size=Vector2i(320, 170)
+dialog_autowrap=true
+ok_button_text="Arrêter"
+cancel_button_text="Annuler"
+dialog_text="Arrêter cette partie pour tout le monde ? Elle restera 30 jours dans la liste, terminée."
+
 [node name="Bottom" type="HBoxContainer" parent="BoxLid/Box/Hinge/Lid/CardArea/Card/Items/Online" unique_id=540431483]
 layout_mode=2
 alignment=1

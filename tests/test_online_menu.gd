@@ -58,7 +58,14 @@ func _test_describe_game() -> void:
 	_check(OnlineMenu.describe_game(playing, "Zoé") == "Au tour de Max · Max 12, Zoé 8", "someone else's turn")
 	var finished := playing.duplicate()
 	finished["status"] = "finished"
-	_check(OnlineMenu.describe_game(finished, "Zoé") == "Terminée · Max 12, Zoé 8", "a finished game, then the scores")
+	finished["updated_at"] = 1000.0
+	var day := 24 * 3600.0
+	_check(
+		OnlineMenu.describe_game(finished, "Zoé", 1000.0 + 18 * day) == "Terminée · Max 12, Zoé 8 · supprimée dans 12 jours",
+		"a finished game: the scores, then the days until the server deletes it"
+	)
+	_check(OnlineMenu.describe_game(finished, "Zoé", 1000.0 + 29.5 * day).ends_with("dans 1 jour"), "...rounded up, singular")
+	_check(OnlineMenu.describe_game(finished, "Zoé", 1000.0 + 31 * day).ends_with("dans 1 jour"), "...never less than a day")
 
 
 func _test_picker() -> void:

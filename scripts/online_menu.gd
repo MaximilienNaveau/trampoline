@@ -37,6 +37,9 @@ const _ERRORS := {
 	"not_hello": "Connexion impossible.",
 }
 
+# The bin on a game's row (the same as the saved games', see start_card.gd).
+const _BIN_ICON := preload("res://assets/textures/bin_icon.svg")
+
 # Set by main.gd before `open` is called.
 var client: OnlineClient
 
@@ -68,11 +71,18 @@ var _creating := false
 # "Retour" (or "Annuler"): where it leads depends on the page.
 @onready var _back_button: Button = $Bottom/BackButton
 @onready var _ok_button: Button = $Bottom/OkButton
+# "Arrêter cette partie pour tout le monde ?" before a bin's `end_game`. A
+# ConfirmationDialog is a small popup window with OK and Cancel buttons; it
+# isn't laid out by the VBoxContainer it sits in.
+@onready var _end_dialog: ConfirmationDialog = $EndGameDialog
+# The game the bin asked about, ended if the dialog is confirmed.
+var _ending := ""
 
 
 func _ready() -> void:
 	_back_button.pressed.connect(_on_back)
 	_ok_button.pressed.connect(_create_game)
+	_end_dialog.confirmed.connect(func() -> void: _act("end_game", {"game": _ending}))
 	$NameForm/NameButton.pressed.connect(_on_name_chosen)
 	# `text_submitted`: Enter pressed in a LineEdit (the text is ignored).
 	_name_edit.text_submitted.connect(_on_name_chosen.unbind(1))
@@ -325,7 +335,7 @@ func _show_blocked(blocked: Array) -> void:
 		_action_button(_row(_blocked_rows, blocked_name), "Débloquer", "unblock", {"name": blocked_name})
 
 
-# A row per game (see `describe_game`), invitations first: pressing a
+# A row per game (see `describe_game`), invitations first, finished last: pressing a
 # row opens the game. An invitation is accepted or declined instead; a
 # game still waiting for answers has no board to open, and its creator can
 # start it with those who accepted.
@@ -333,24 +343,43 @@ func _show_games(games: Array) -> void:
 	_clear(_game_rows)
 	var me := client.saved_name()
 	var invitations := games.filter(func(game: Dictionary) -> bool: return game["status"] == "invited")
-	var others := games.filter(func(game: Dictionary) -> bool: return game["status"] != "invited")
-	for game: Dictionary in invitations + others:
+	var finished := games.filter(func(game: Dictionary) -> bool: return game["status"] == "finished")
+	var others := games.filter(func(game: Dictionary) -> bool: return not game["status"] in ["invited", "finished"])
+	for game: Dictionary in invitations + others + finished:
 		var fields := {"game": game["game"]}
 		if game["status"] == "invited":
 			var row := _row(_game_rows, describe_game(game, me))
 			_action_button(row, "Accepter", "accept_invitation", fields)
 			_action_button(row, "Refuser", "decline_invitation", fields)
 			continue
+		# A finished game is only its final scores and when the server
+		# deletes it, greyed out (`modulate` tints a node and its children;
+		# alpha 0.5 = half see-through).
+		if game["status"] == "finished":
+			_row(_game_rows, describe_game(game, me)).modulate.a = 0.5
+			continue
+		var row: HBoxContainer
 		if game["status"] == "waiting":
-			var row := _row(_game_rows, describe_game(game, me))
+			row = _row(_game_rows, describe_game(game, me))
 			if game["creator"] == me:
 				_action_button(row, "Commencer", "start_game", fields)
-			continue
-		var row := HBoxContainer.new()
-		_game_rows.add_child(row)
-		var open_button := _button(row, describe_game(game, me), game_opened.emit.bind(game["game"]))
-		open_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		open_button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		else:
+			row = HBoxContainer.new()
+			_game_rows.add_child(row)
+			var open_button := _button(row, describe_game(game, me), game_opened.emit.bind(game["game"]))
+			open_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			open_button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		# The bin: any player may end a game for everyone, once confirmed.
+		var bin := _button(row, "", _confirm_end.bind(game["game"]))
+		bin.icon = _BIN_ICON
+		# What a screen reader says for this icon-only button.
+		bin.accessibility_name = "Arrêter cette partie"
+
+
+# The bin on game `game_id`'s row: asks before ending it for everyone.
+func _confirm_end(game_id: String) -> void:
+	_ending = game_id
+	_end_dialog.popup_centered()
 
 
 # Frees every child of `list` (its rows), at the end of this frame; taken
@@ -431,8 +460,9 @@ static func offers_add(friends: Array, typed: String) -> bool:
 
 # A `list_games` entry in a line, as seen by `me`: "Invitation de Max",
 # "En attente de Léa, Zoé", "À toi de jouer · Max 12, Zoé 8", "Au tour de
-# Zoé · …" or "Terminée · …".
-static func describe_game(game: Dictionary, me: String) -> String:
+# Zoé · …" or "Terminée · … · supprimée dans 12 jours" (`now`: the time
+# in seconds since 1970, a parameter so tests can fix it).
+static func describe_game(game: Dictionary, me: String, now: float = Time.get_unix_time_from_system()) -> String:
 	if game["status"] == "invited":
 		return "Invitation de " + game["creator"]
 	if game["status"] == "waiting":
@@ -443,7 +473,11 @@ static func describe_game(game: Dictionary, me: String) -> String:
 		scores.append("%s %d" % [players[i], game["scores"][i]])
 	var line := ", ".join(scores)
 	if game["status"] == "finished":
-		return "Terminée · " + line
+		# Nothing changes a game once it has ended, so `updated_at` is when;
+		# the days left are rounded up (`ceili`), so never "dans 0 jours".
+		var days := maxi(1, ceili((game["updated_at"] + OnlineClient.KEEP_FINISHED_SECONDS - now) / 86400.0))
+		return "Terminée · %s · supprimée dans %d jour%s" % [line, days, "s" if days > 1 else ""]
 	# JSON numbers are floats: int() to index with it.
 	var current: String = players[int(game["current"])]
 	return ("À toi de jouer · " if current == me else "Au tour de %s · " % current) + line
+

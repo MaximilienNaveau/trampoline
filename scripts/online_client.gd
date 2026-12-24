@@ -10,6 +10,9 @@ const PROTOCOL := 1
 # Must equal GameServer.MAX_PLAYERS; copied because the server scripts are
 # left out of the game exports (export_presets.cfg exclude_filter).
 const MAX_PLAYERS := 4
+# Must equal GameServer.KEEP_FINISHED_SECONDS (copied for the same reason):
+# how long the server keeps a finished game, 30 days.
+const KEEP_FINISHED_SECONDS := 30 * 24 * 3600
 # `user://` is Godot's per-user writable folder (like ~/.local/share/<app>).
 const SETTINGS_PATH := "user://online.json"
 # How long each of the server's addresses gets before the next is tried
