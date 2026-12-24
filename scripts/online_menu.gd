@@ -1,6 +1,7 @@
-# "En ligne", on the start card (see start_card.gd): my name on the server,
-# my friends (add, remove, block, unblock), my games and invitations, and a
-# new game inviting 1 to 3 friends. The talking is OnlineClient's job (see
+# "En ligne", on the start card (see start_card.gd), in four pages (see
+# doc/specs/2026-12-24-online-menu-pages-design.md): my games, a new game
+# (its players, then OK), a friend picker for it, and my friends to remove,
+# block or unblock. The talking is OnlineClient's job (see
 # online_client.gd); this only shows its answers and sends what the player
 # picks. Opening a game is main.gd's, told through `game_opened`.
 class_name OnlineMenu
@@ -8,7 +9,7 @@ extends VBoxContainer
 
 # A game row was pressed: open that game.
 signal game_opened(game_id: String)
-# "Retour": back to the start menu.
+# "Retour" on the games page: back to the start menu.
 signal back
 
 # What the player reads for the server's error codes; any other code is
@@ -19,6 +20,11 @@ const _ERRORS := {
 	"name_taken": "Ce nom est déjà pris.",
 	"update_required": "Mets le jeu à jour pour jouer en ligne.",
 	"unreachable": "Connexion impossible",
+	"not_friend": "Un des joueurs ne peut plus être invité.",
+	"too_many_games": "Trop de parties en cours.",
+	"too_many_invites": "Trop d'invitations aujourd'hui.",
+	"too_many_adds": "Trop d'amis ajoutés aujourd'hui.",
+	"unknown_game": "Cette partie n'existe plus.",
 }
 
 # Set by main.gd before `open` is called.
@@ -26,50 +32,78 @@ var client: OnlineClient
 
 # My friends, as `list_friends` last sent them (see `_refresh`).
 var _friends: Array = []
+# The names picked for the new game so far (page "Nouvelle partie").
+var _invited: Array = []
 
 # The status line: my name, or what went wrong.
 @onready var _status: Label = $Status
 # Asked once, the first time this device goes online.
 @onready var _name_form: Control = $NameForm
 @onready var _name_edit: LineEdit = $NameForm/NameEdit
-# Everything else, scrolling like the start card's saved games.
-@onready var _scroll: ScrollContainer = $Scroll
-@onready var _filter_edit: LineEdit = $Scroll/Lists/FilterEdit
-@onready var _friend_rows: VBoxContainer = $Scroll/Lists/Friends
-@onready var _add_edit: LineEdit = $Scroll/Lists/AddRow/AddEdit
-@onready var _blocked_rows: VBoxContainer = $Scroll/Lists/Blocked
-@onready var _game_rows: VBoxContainer = $Scroll/Lists/Games
-# One toggle button per friend, for "Nouvelle partie", in an HFlowContainer:
-# it lines its children up left to right, wrapping onto a new line when the
-# width runs out (like words in a paragraph).
-@onready var _invitees: Container = $Scroll/Lists/Invitees
-@onready var _invite_button: Button = $Scroll/Lists/InviteButton
+# The four pages; one shows at a time (see `_show_page`).
+@onready var _games_page: Control = $Games
+@onready var _new_game_page: Control = $NewGame
+@onready var _picker_page: Control = $Picker
+@onready var _manage_page: Control = $Manage
+@onready var _game_rows: VBoxContainer = $Games/Scroll/Rows
+@onready var _player_rows: VBoxContainer = $NewGame/Players
+@onready var _plus_button: Button = $NewGame/PlusButton
+@onready var _filter_edit: LineEdit = $Picker/FilterEdit
+@onready var _pick_rows: VBoxContainer = $Picker/Scroll/Rows
+@onready var _add_button: Button = $Picker/AddButton
+@onready var _friend_rows: VBoxContainer = $Manage/Scroll/Lists/Friends
+@onready var _blocked_rows: VBoxContainer = $Manage/Scroll/Lists/Blocked
+# "Retour" (or "Annuler"): where it leads depends on the page.
+@onready var _back_button: Button = $Bottom/BackButton
+@onready var _ok_button: Button = $Bottom/OkButton
 
 
 func _ready() -> void:
-	$BackButton.pressed.connect(back.emit)
+	_back_button.pressed.connect(_on_back)
+	_ok_button.pressed.connect(_create_game)
 	$NameForm/NameButton.pressed.connect(_on_name_chosen)
+	$Games/NewGameButton.pressed.connect(_start_new_game)
+	$Games/ManageButton.pressed.connect(_show_page.bind(_manage_page))
+	_plus_button.pressed.connect(_open_picker)
 	# `text_changed` fires on every keystroke; the new text is ignored here
 	# (`unbind(1)` drops that one argument, like a Python lambda *_).
-	_filter_edit.text_changed.connect(_show_friends.unbind(1))
-	$Scroll/Lists/AddRow/AddButton.pressed.connect(
-		func() -> void: _act("add_friend", {"name": _add_edit.text.strip_edges()})
-	)
-	_invite_button.pressed.connect(
-		func() -> void: _act("create_game", {"players": _invited_names()})
+	_filter_edit.text_changed.connect(_show_picker.unbind(1))
+	_add_button.pressed.connect(
+		func() -> void: _act("add_friend", {"name": _filter_edit.text.strip_edges()})
 	)
 
 
-# Shows the menu and goes online: the name prompt on a first visit, the
-# error if the server can't be reached or refuses, else the lists.
+# Shows the menu on its games page and goes online: the name prompt on a
+# first visit, the error if the server can't be reached or refuses.
 func open() -> void:
 	visible = true
 	if not client.game_updated.is_connected(_on_game_updated):
 		client.game_updated.connect(_on_game_updated)
 	_status.text = "Connexion…"
 	_name_form.visible = false
-	_scroll.visible = false
+	_show_page(null)
 	_show_connection(await client.connect_as())
+
+
+# Shows `page` (null: none, while connecting or asking a name) and the
+# bottom buttons that go with it.
+func _show_page(page: Control) -> void:
+	for each: Control in [_games_page, _new_game_page, _picker_page, _manage_page]:
+		each.visible = each == page
+	_back_button.text = "Annuler" if page == _new_game_page else "Retour"
+	_ok_button.visible = page == _new_game_page
+
+
+# "Retour"/"Annuler": the picker leads back to the new game, the other
+# pages to the games, and the games page (or no page: the name prompt,
+# an error) out of "En ligne".
+func _on_back() -> void:
+	if _picker_page.visible:
+		_show_new_game()
+	elif _new_game_page.visible or _manage_page.visible:
+		_show_page(_games_page)
+	else:
+		back.emit()
 
 
 # "Valider" on the name prompt: tries to come in under that name.
@@ -81,13 +115,13 @@ func _on_name_chosen() -> void:
 # anything else what went wrong (a refused name keeps the prompt up).
 func _show_connection(error: String) -> void:
 	_name_form.visible = error in ["unknown_key", "bad_name", "name_taken"]
-	_scroll.visible = error == ""
 	if error == "unknown_key":
 		_status.text = "Ton nom de joueur :"
 	elif error != "":
 		_status.text = _ERRORS.get(error, error)
 	else:
 		_status.text = _name_line()
+		_show_page(_games_page)
 		await _refresh()
 
 
@@ -97,16 +131,17 @@ func _name_line() -> String:
 
 # A game of mine changed on the server: list again, if on screen.
 func _on_game_updated(_game_id: String) -> void:
-	if visible and _scroll.visible:
+	if visible and not _name_form.visible:
 		await _refresh()
 
 
 # Sends one request (add a friend, block, accept…), shows its error if
-# refused, and lists everything again.
-func _act(type: String, fields: Dictionary) -> void:
+# refused, and lists everything again. Returns whether it was accepted.
+func _act(type: String, fields: Dictionary) -> bool:
 	var reply := await client.request(type, fields)
 	_status.text = _ERRORS.get(reply["error"], reply["error"]) if reply.has("error") else _name_line()
 	await _refresh()
+	return not reply.has("error")
 
 
 # Asks the server for my friends and games, and rebuilds every list.
@@ -118,20 +153,85 @@ func _refresh() -> void:
 			_status.text = _ERRORS.get(reply["error"], reply["error"])
 			return
 	_friends = friends["friends"]
+	# A picked friend who is no longer one (removed, gone) leaves the game.
+	var names := _friends.map(func(friend: Dictionary) -> String: return friend["name"])
+	_invited = _invited.filter(func(invited: String) -> bool: return names.has(invited))
+	_show_games(games["games"])
+	_show_players()
+	_show_picker()
 	_show_friends()
 	_show_blocked(friends["blocked"])
-	_show_games(games["games"])
-	_show_invitees()
 
 
-# My friends matching the filter, "Max · en ligne", "Léa · mutuel" or just
-# "Bob", each with "Retirer" and "Bloquer".
+# "Nouvelle partie" on the games page: an empty game, just me so far.
+func _start_new_game() -> void:
+	_invited.clear()
+	_show_new_game()
+
+
+func _show_new_game() -> void:
+	_show_players()
+	_show_page(_new_game_page)
+
+
+# Me, then each friend picked with "−" to take them out; "+" while fewer
+# than 3 are in (4 players at most), "OK" once at least one is.
+func _show_players() -> void:
+	_clear(_player_rows)
+	_row(_player_rows, client.saved_name() + " (toi)")
+	for invited: String in _invited:
+		_button(_row(_player_rows, invited), "−", func() -> void:
+			_invited.erase(invited)
+			_show_players()
+		)
+	_plus_button.visible = _invited.size() < OnlineClient.MAX_PLAYERS - 1
+	_ok_button.disabled = _invited.is_empty()
+
+
+# "OK": asks the server for the game. Accepted, back to the games, where
+# it waits for answers; refused, the page stays as it was, with why.
+func _create_game() -> void:
+	if await _act("create_game", {"players": _invited}):
+		_invited.clear()
+		_show_page(_games_page)
+
+
+# "+": the picker, with an empty filter.
+func _open_picker() -> void:
+	_filter_edit.text = ""
+	_show_picker()
+	_show_page(_picker_page)
+
+
+# My friends matching the filter and not picked yet; pressing one picks
+# them and goes back to the new game. "Ajouter « … »" when the filter
+# names no friend exactly (see `offers_add`).
+func _show_picker() -> void:
+	_clear(_pick_rows)
+	for friend in pickable_friends(_friends, _invited, _filter_edit.text):
+		var friend_name: String = friend["name"]
+		var pick := _button(_pick_rows, _friend_line(friend), func() -> void:
+			_invited.append(friend_name)
+			_show_new_game()
+		)
+		pick.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	var typed := _filter_edit.text.strip_edges()
+	_add_button.visible = offers_add(_friends, typed)
+	_add_button.text = "Ajouter « %s »" % typed
+
+
+# "Léa · en ligne", "Léa · mutuel" or just "Bob".
+func _friend_line(friend: Dictionary) -> String:
+	var state := "en ligne" if friend["online"] else "mutuel" if friend["mutual"] else ""
+	return friend["name"] if state == "" else "%s · %s" % [friend["name"], state]
+
+
+# "Gérer mes amis": every friend, each with "Retirer" and "Bloquer".
 func _show_friends() -> void:
 	_clear(_friend_rows)
-	for friend in sorted_friends(_friends, _filter_edit.text):
+	for friend in sorted_friends(_friends, ""):
 		var friend_name: String = friend["name"]
-		var state := "en ligne" if friend["online"] else "mutuel" if friend["mutual"] else ""
-		var row := _row(_friend_rows, friend_name if state == "" else "%s · %s" % [friend_name, state])
+		var row := _row(_friend_rows, _friend_line(friend))
 		_button(row, "Retirer", _act.bind("remove_friend", {"name": friend_name}))
 		_button(row, "Bloquer", _act.bind("block", {"name": friend_name}))
 
@@ -147,13 +247,16 @@ func _show_blocked(blocked: Array) -> void:
 		_button(_row(_blocked_rows, blocked_name), "Débloquer", _act.bind("unblock", {"name": blocked_name}))
 
 
-# A row per game (see `describe_game`): pressing it opens the game; an
-# invitation can be accepted or declined instead, and the creator of a
-# game still waiting for answers can start it with those who accepted.
+# A row per game (see `describe_game`), invitations first: pressing a
+# row opens the game; an invitation can be accepted or declined instead,
+# and the creator of a game still waiting for answers can start it with
+# those who accepted.
 func _show_games(games: Array) -> void:
 	_clear(_game_rows)
 	var me := client.saved_name()
-	for game: Dictionary in games:
+	var invitations := games.filter(func(game: Dictionary) -> bool: return game["status"] == "invited")
+	var others := games.filter(func(game: Dictionary) -> bool: return game["status"] != "invited")
+	for game: Dictionary in invitations + others:
 		var fields := {"game": game["game"]}
 		if game["status"] == "invited":
 			var row := _row(_game_rows, describe_game(game, me))
@@ -167,34 +270,6 @@ func _show_games(games: Array) -> void:
 		open_button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		if game["status"] == "waiting" and game["creator"] == me:
 			_button(row, "Commencer", _act.bind("start_game", fields))
-
-
-# "Nouvelle partie": a toggle button per friend (pressed in = invited);
-# "Inviter" only works with 1 to 3 of them pressed in. Friends already
-# picked stay picked across refreshes (while still friends).
-func _show_invitees() -> void:
-	var picked := _invited_names()
-	_clear(_invitees)
-	for friend in sorted_friends(_friends, ""):
-		var toggle := _button(_invitees, friend["name"], _update_invite_button)
-		# A toggle button stays pressed in until pressed again (a checkbox
-		# that looks like a button).
-		toggle.toggle_mode = true
-		toggle.button_pressed = picked.has(friend["name"])
-	_update_invite_button()
-
-
-func _update_invite_button() -> void:
-	var count := _invited_names().size()
-	_invite_button.disabled = count < 1 or count > OnlineClient.MAX_PLAYERS - 1
-
-
-func _invited_names() -> Array[String]:
-	var names: Array[String] = []
-	for toggle: Button in _invitees.get_children():
-		if toggle.button_pressed:
-			names.append(toggle.text)
-	return names
 
 
 # Frees every child of `list` (its rows), at the end of this frame; taken
@@ -247,6 +322,22 @@ static func sorted_friends(friends: Array, filter: String) -> Array:
 		return a["name"].naturalnocasecmp_to(b["name"]) < 0
 	)
 	return kept
+
+
+# The picker's list: `friends` matching `filter` (see `sorted_friends`),
+# minus those already in `invited`.
+static func pickable_friends(friends: Array, invited: Array, filter: String) -> Array:
+	return sorted_friends(friends, filter).filter(
+		func(friend: Dictionary) -> bool: return not invited.has(friend["name"])
+	)
+
+
+# Whether the picker offers "Ajouter « typed »": something is typed and no
+# friend has exactly that name (case ignored, as the server's names are).
+static func offers_add(friends: Array, typed: String) -> bool:
+	return typed != "" and not friends.any(
+		func(friend: Dictionary) -> bool: return friend["name"].nocasecmp_to(typed) == 0
+	)
 
 
 # A `list_games` entry in a line, as seen by `me`: "Invitation de Max",

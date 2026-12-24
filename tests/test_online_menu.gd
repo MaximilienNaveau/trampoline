@@ -16,6 +16,7 @@ func _check(condition: bool, message: String) -> void:
 func _initialize() -> void:
 	_test_sorted_friends()
 	_test_describe_game()
+	_test_picker()
 
 	if _failures == 0:
 		print("\nAll checks passed.")
@@ -56,3 +57,16 @@ func _test_describe_game() -> void:
 	var finished := playing.duplicate()
 	finished["status"] = "finished"
 	_check(OnlineMenu.describe_game(finished, "Zoé") == "Terminée · Max 12, Zoé 8", "a finished game, then the scores")
+
+
+func _test_picker() -> void:
+	var friends := [
+		{"name": "Léa", "mutual": true, "online": false},
+		{"name": "Léane", "mutual": false, "online": false},
+		{"name": "Bob", "mutual": false, "online": false},
+	]
+	_check(_names(OnlineMenu.pickable_friends(friends, ["Léa"], "")) == ["Bob", "Léane"], "the picker leaves out friends already in the game")
+	_check(_names(OnlineMenu.pickable_friends(friends, [], "léa")) == ["Léa", "Léane"], "...and filters like the friends list")
+	_check(not OnlineMenu.offers_add(friends, ""), "nothing typed: no Ajouter")
+	_check(not OnlineMenu.offers_add(friends, "LÉA"), "a friend's exact name, case ignored: no Ajouter")
+	_check(OnlineMenu.offers_add(friends, "Lé"), "a name no friend has exactly: Ajouter")

@@ -830,73 +830,110 @@ max_length=20
 layout_mode=2
 text="Valider"
 
-[node name="Scroll" type="ScrollContainer" parent="BoxLid/Box/Hinge/Lid/CardArea/Card/Items/Online" unique_id=1243798680]
+[node name="Games" type="VBoxContainer" parent="BoxLid/Box/Hinge/Lid/CardArea/Card/Items/Online" unique_id=345906055]
 visible=false
-custom_minimum_size=Vector2(0, 360)
+layout_mode=2
+theme_override_constants/separation=10
+
+[node name="NewGameButton" type="Button" parent="BoxLid/Box/Hinge/Lid/CardArea/Card/Items/Online/Games" unique_id=943273364]
+theme_type_variation=&"PrimaryButton"
+layout_mode=2
+text="Nouvelle partie"
+
+[node name="GamesLabel" type="Label" parent="BoxLid/Box/Hinge/Lid/CardArea/Card/Items/Online/Games" unique_id=1939067056]
+theme_type_variation=&"InkLabel"
+layout_mode=2
+text="Parties en cours :"
+
+[node name="Scroll" type="ScrollContainer" parent="BoxLid/Box/Hinge/Lid/CardArea/Card/Items/Online/Games" unique_id=1728795689]
+custom_minimum_size=Vector2(0, 220)
 layout_mode=2
 horizontal_scroll_mode=0
 
-[node name="Lists" type="VBoxContainer" parent="BoxLid/Box/Hinge/Lid/CardArea/Card/Items/Online/Scroll" unique_id=143696579]
+[node name="Rows" type="VBoxContainer" parent="BoxLid/Box/Hinge/Lid/CardArea/Card/Items/Online/Games/Scroll" unique_id=1160220412]
 layout_mode=2
 size_flags_horizontal=3
 theme_override_constants/separation=6
 
-[node name="FriendsLabel" type="Label" parent="BoxLid/Box/Hinge/Lid/CardArea/Card/Items/Online/Scroll/Lists" unique_id=810586055]
-theme_type_variation=&"InkLabel"
+[node name="ManageButton" type="Button" parent="BoxLid/Box/Hinge/Lid/CardArea/Card/Items/Online/Games" unique_id=1392590016]
 layout_mode=2
-text="Amis :"
+text="Gérer mes amis"
 
-[node name="FilterEdit" type="LineEdit" parent="BoxLid/Box/Hinge/Lid/CardArea/Card/Items/Online/Scroll/Lists" unique_id=839487518]
+[node name="NewGame" type="VBoxContainer" parent="BoxLid/Box/Hinge/Lid/CardArea/Card/Items/Online" unique_id=1208697360]
+visible=false
+layout_mode=2
+theme_override_constants/separation=10
+
+[node name="Players" type="VBoxContainer" parent="BoxLid/Box/Hinge/Lid/CardArea/Card/Items/Online/NewGame" unique_id=692059121]
+layout_mode=2
+theme_override_constants/separation=6
+
+[node name="PlusButton" type="Button" parent="BoxLid/Box/Hinge/Lid/CardArea/Card/Items/Online/NewGame" unique_id=166002632]
+custom_minimum_size=Vector2(60, 0)
+size_flags_horizontal=0
+layout_mode=2
+text="+"
+
+[node name="Picker" type="VBoxContainer" parent="BoxLid/Box/Hinge/Lid/CardArea/Card/Items/Online" unique_id=771947321]
+visible=false
+layout_mode=2
+theme_override_constants/separation=10
+
+[node name="FilterEdit" type="LineEdit" parent="BoxLid/Box/Hinge/Lid/CardArea/Card/Items/Online/Picker" unique_id=1942878830]
 custom_minimum_size=Vector2(0, 44)
 layout_mode=2
-placeholder_text="Chercher un ami"
-
-[node name="Friends" type="VBoxContainer" parent="BoxLid/Box/Hinge/Lid/CardArea/Card/Items/Online/Scroll/Lists" unique_id=167062837]
-layout_mode=2
-
-[node name="AddRow" type="HBoxContainer" parent="BoxLid/Box/Hinge/Lid/CardArea/Card/Items/Online/Scroll/Lists" unique_id=298429750]
-layout_mode=2
-
-[node name="AddEdit" type="LineEdit" parent="BoxLid/Box/Hinge/Lid/CardArea/Card/Items/Online/Scroll/Lists/AddRow" unique_id=1001691891]
-custom_minimum_size=Vector2(0, 44)
-layout_mode=2
-size_flags_horizontal=3
-placeholder_text="Nom d'un joueur"
+placeholder_text="Filtre"
 max_length=20
 
-[node name="AddButton" type="Button" parent="BoxLid/Box/Hinge/Lid/CardArea/Card/Items/Online/Scroll/Lists/AddRow" unique_id=545070424]
+[node name="Scroll" type="ScrollContainer" parent="BoxLid/Box/Hinge/Lid/CardArea/Card/Items/Online/Picker" unique_id=1562190362]
+custom_minimum_size=Vector2(0, 240)
+layout_mode=2
+horizontal_scroll_mode=0
+
+[node name="Rows" type="VBoxContainer" parent="BoxLid/Box/Hinge/Lid/CardArea/Card/Items/Online/Picker/Scroll" unique_id=1692545167]
+layout_mode=2
+size_flags_horizontal=3
+theme_override_constants/separation=6
+
+[node name="AddButton" type="Button" parent="BoxLid/Box/Hinge/Lid/CardArea/Card/Items/Online/Picker" unique_id=1212538666]
 layout_mode=2
 text="Ajouter"
 
-[node name="Blocked" type="VBoxContainer" parent="BoxLid/Box/Hinge/Lid/CardArea/Card/Items/Online/Scroll/Lists" unique_id=1724458896]
+[node name="Manage" type="VBoxContainer" parent="BoxLid/Box/Hinge/Lid/CardArea/Card/Items/Online" unique_id=464474845]
+visible=false
+layout_mode=2
+theme_override_constants/separation=10
+
+[node name="Scroll" type="ScrollContainer" parent="BoxLid/Box/Hinge/Lid/CardArea/Card/Items/Online/Manage" unique_id=108068777]
+custom_minimum_size=Vector2(0, 300)
+layout_mode=2
+horizontal_scroll_mode=0
+
+[node name="Lists" type="VBoxContainer" parent="BoxLid/Box/Hinge/Lid/CardArea/Card/Items/Online/Manage/Scroll" unique_id=1306953840]
+layout_mode=2
+size_flags_horizontal=3
+theme_override_constants/separation=6
+
+[node name="Friends" type="VBoxContainer" parent="BoxLid/Box/Hinge/Lid/CardArea/Card/Items/Online/Manage/Scroll/Lists" unique_id=1961400455]
 layout_mode=2
 
-[node name="GamesLabel" type="Label" parent="BoxLid/Box/Hinge/Lid/CardArea/Card/Items/Online/Scroll/Lists" unique_id=314912502]
-theme_type_variation=&"SectionLabel"
-layout_mode=2
-text="Parties :"
-
-[node name="Games" type="VBoxContainer" parent="BoxLid/Box/Hinge/Lid/CardArea/Card/Items/Online/Scroll/Lists" unique_id=802230183]
+[node name="Blocked" type="VBoxContainer" parent="BoxLid/Box/Hinge/Lid/CardArea/Card/Items/Online/Manage/Scroll/Lists" unique_id=100031541]
 layout_mode=2
 
-[node name="NewGameLabel" type="Label" parent="BoxLid/Box/Hinge/Lid/CardArea/Card/Items/Online/Scroll/Lists" unique_id=1140408304]
-theme_type_variation=&"SectionLabel"
+[node name="Bottom" type="HBoxContainer" parent="BoxLid/Box/Hinge/Lid/CardArea/Card/Items/Online" unique_id=540431483]
 layout_mode=2
-text="Nouvelle partie :"
+alignment=1
+theme_override_constants/separation=16
 
-[node name="Invitees" type="HFlowContainer" parent="BoxLid/Box/Hinge/Lid/CardArea/Card/Items/Online/Scroll/Lists" unique_id=1921109820]
+[node name="BackButton" type="Button" parent="BoxLid/Box/Hinge/Lid/CardArea/Card/Items/Online/Bottom" unique_id=277264021]
 layout_mode=2
+text="Retour"
 
-[node name="InviteButton" type="Button" parent="BoxLid/Box/Hinge/Lid/CardArea/Card/Items/Online/Scroll/Lists" unique_id=1696065761]
+[node name="OkButton" type="Button" parent="BoxLid/Box/Hinge/Lid/CardArea/Card/Items/Online/Bottom" unique_id=1967841367]
+visible=false
 theme_type_variation=&"PrimaryButton"
 layout_mode=2
-size_flags_horizontal=4
-text="Inviter"
-
-[node name="BackButton" type="Button" parent="BoxLid/Box/Hinge/Lid/CardArea/Card/Items/Online" unique_id=1409810145]
-layout_mode=2
-size_flags_horizontal=4
-text="Retour"
+text="OK"
 
 [node name="Signature" type="Label" parent="BoxLid/Box/Hinge/Lid" unique_id=1990365074]
 layout_mode=1
