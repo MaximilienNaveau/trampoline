@@ -1,4 +1,5 @@
 # gdlint settings (gdtoolkit). Every other rule keeps its default.
-# main.gd is over the default 1000 lines since online play; moving the
-# online game logic out of it is the plan, this is for now.
+# main.gd is over the default 1000 lines since online play, even with the
+# online game's logic moved out (online_play.gd): for now, until more of
+# it moves out too (doc/TODO.md, "Later").
 max-file-lines: 1200

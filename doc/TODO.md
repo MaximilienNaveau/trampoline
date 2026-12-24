@@ -67,9 +67,11 @@ each source and licence noted in an assets README.
       the two, would make them tell apart without colour.
 - [ ] Maybe: a short animated intro (the tiles actually bouncing) before
       the box lid — the loading image itself can't move.
-- [ ] Code: `scripts/main.gd` is at ~900 of the 1000 lines lint allows;
-      before adding much more to it, move out the end-turn message and the
-      turn timer (as the start card was, see `scripts/start_card.gd`).
+- [ ] Code: `scripts/main.gd` is at ~1130 lines, over lint's default
+      1000 (`gdlintrc` allows 1200 for now; the online game's logic is
+      already out, in `scripts/online_play.gd`). Next to move out: the
+      end-turn message and the turn timer (as the start card was, see
+      `scripts/start_card.gd`), then back to the default limit.
 
 ## Done
 
