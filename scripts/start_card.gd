@@ -5,6 +5,7 @@
 # player chose, through its signals; main.gd starts it.
 #
 # Purely a menu: it creates no game itself.
+class_name StartCard
 extends VBoxContainer
 
 # A game for `names.size()` players, `names[i]` what player i entered
@@ -85,6 +86,20 @@ func show_menu() -> void:
 	for i in range(CrosswordPuzzles.PUZZLES.size()):
 		var button: Button = get_node("StartMenu/CrosswordGrid/CrosswordPuzzle%dButton" % (i + 1))
 		button.theme_type_variation = &"DoneButton" if solved.has(i) else &""
+
+
+# Android's back (see main.gd's `_go_back`): one step back towards the
+# start menu — a page of "Jouer en ligne" (see OnlineMenu.go_back), the
+# saved games or the names back to the start menu. False on the start
+# menu itself: nothing left to close.
+func go_back() -> bool:
+	if _online.visible:
+		_online.go_back()
+	elif _start_menu.visible:
+		return false
+	else:
+		show_menu()
+	return true
 
 
 # Hides it all, as the lid opens on a game.

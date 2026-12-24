@@ -12,10 +12,14 @@ It is the same Godot project, run without a window on
 In the game, "Jouer en ligne" on the start card (`scripts/online_menu.gd`)
 connects through `scripts/online_client.gd` to
 `wss://arbre-mojo.synology.me:20301`, with a device key kept in
-`user://online.json`. A turn is sent as the list of moves made
-(`scripts/turn_recorder.gd`, `scripts/turn_actions.gd`), and each game
-is rebuilt from the server's view of it (`scripts/online_game.gd`).
-Online games are never saved on the device.
+`user://online.json`. The game on screen is handled by
+`scripts/online_play.gd`. A turn is sent as the list of moves made
+(`scripts/turn_recorder.gd`, `scripts/turn_actions.gd`), with the number
+of turns played in the game it was played on: the server refuses it
+("game_changed") if the game has moved on since, so a turn sent again
+after its reply was lost isn't played twice. Each game is rebuilt from
+the server's view of it (`scripts/online_game.gd`). Online games are
+never saved on the device.
 
 The Synology package: `nix build .#server-spk`, see
 [../nas/README.md](../nas/README.md), which also lists the network setup

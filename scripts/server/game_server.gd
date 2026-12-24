@@ -256,6 +256,9 @@ func _create_game(id: Variant, me: String, names: Variant) -> Array[Dictionary]:
 			# When the current player last opened the game on their turn
 			# (see `_get_game`): caps the time their turn may count.
 			"opened_at": 0.0,
+			# How many turns were played: the app sends the count it saw with
+			# its turn (see `_submit_turn`).
+			"turns_played": 0,
 		},
 		"game": null,
 	}
@@ -330,9 +333,12 @@ func _get_game(id: Variant, me: String, record: Dictionary) -> Array[Dictionary]
 	return [_reply(id, _view(record, me))]
 
 
-# "submit_turn {game, actions, seconds}": replays my turn's actions (see
-# turn_actions.gd) on the stored game and ends the turn — or refuses it
-# and changes nothing.
+# "submit_turn {game, actions, seconds, turns_played}": replays my turn's
+# actions (see turn_actions.gd) on the stored game and ends the turn — or
+# refuses it and changes nothing. `turns_played` is the count in the view
+# the turn was played on: a turn sent again after its reply was lost,
+# once my turn has come back, is refused ("game_changed") rather than
+# played twice. Optional: 5.0.0 apps don't send it.
 func _submit_turn(id: Variant, me: String, record: Dictionary, request: Dictionary) -> Array[Dictionary]:
 	var online: Dictionary = record["online"]
 	if online["status"] != "playing":
@@ -341,8 +347,18 @@ func _submit_turn(id: Variant, me: String, record: Dictionary, request: Dictiona
 		return [_error(id, "not_your_turn")]
 	var actions = request.get("actions")
 	var seconds = request.get("seconds", 0.0)
-	if not actions is Array or actions.size() > MAX_ACTIONS or not (seconds is float or seconds is int):
+	# Games created before the count existed have none: 0 for them.
+	var played_count := int(online.get("turns_played", 0))
+	var seen = request.get("turns_played", played_count)
+	if (
+		not actions is Array
+		or actions.size() > MAX_ACTIONS
+		or not (seconds is float or seconds is int)
+		or not (seen is float or seen is int)
+	):
 		return [_error(id, "bad_request")]
+	if int(seen) != played_count:
+		return [_error(id, "game_changed")]
 	# A fresh copy from the stored data: thrown away if the turn is refused.
 	var played := SaveGame.from_data(record["game"], _dictionary)
 	if not TurnActions.apply(played, actions) or not played.can_end_turn():
@@ -355,6 +371,7 @@ func _submit_turn(id: Variant, me: String, record: Dictionary, request: Dictiona
 	played.end_turn()
 	record["game"] = SaveGame.to_data(played)
 	online["opened_at"] = 0.0
+	online["turns_played"] = played_count + 1
 	if played.is_game_over():
 		online["status"] = "finished"
 		online["finished_at"] = now

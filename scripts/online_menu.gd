@@ -80,7 +80,7 @@ var _creating := false
 
 
 func _ready() -> void:
-	_back_button.pressed.connect(_on_back)
+	_back_button.pressed.connect(go_back)
 	_ok_button.pressed.connect(_create_game)
 	_end_dialog.confirmed.connect(func() -> void: _act("end_game", {"game": _ending}))
 	$NameForm/NameButton.pressed.connect(_on_name_chosen)
@@ -130,16 +130,20 @@ func _show_page(page: Control) -> void:
 # Godot calls `_notification` for engine-wide events: this one when the app
 # returns to the foreground (on Android), maybe after missing pushes.
 func _notification(what: int) -> void:
-	# `client` check: only once `open` has been used.
-	if what == NOTIFICATION_APPLICATION_RESUMED and client != null and client.saved_name() != "":
+	# `client` check: only once `open` has been used. With no name yet too:
+	# a first connection that failed is tried again (see `_on_game_updated`).
+	if what == NOTIFICATION_APPLICATION_RESUMED and client != null:
 		_on_game_updated("")
 
 
-# "Retour"/"Annuler": the picker leads back to the new game, the other
-# pages to the games, and the games page (or no page: the name prompt,
-# an error) out of "Jouer en ligne".
-func _on_back() -> void:
-	if _picker_page.visible:
+# "Retour"/"Annuler", and Android's back (see StartCard.go_back): the
+# picker leads back to the new game, the other pages to the games, and
+# the games page (or no page: the name prompt, an error) out of "Jouer en
+# ligne". Back with the end-game question open just closes it.
+func go_back() -> void:
+	if _end_dialog.visible:
+		_end_dialog.hide()
+	elif _picker_page.visible:
 		_show_new_game()
 	elif _new_game_page.visible or _manage_page.visible:
 		_show_page(_games_page)
@@ -202,10 +206,17 @@ func _name_line() -> String:
 	return "Ton nom : " + client.saved_name()
 
 
-# A game of mine changed on the server: list again, if on screen.
+# A game of mine changed on the server, or the app is back from the
+# background: list again, if on screen. No page shown means the connection
+# had failed (see `_show_connection`): it is tried again from the start.
 func _on_game_updated(_game_id: String) -> void:
-	if visible and not _name_form.visible:
+	if not visible or _name_form.visible:
+		return
+	var pages: Array[Control] = [_games_page, _new_game_page, _picker_page, _manage_page]
+	if pages.any(func(page: Control) -> bool: return page.visible):
 		await _refresh()
+	else:
+		_show_connection(await client.connect_as())
 
 
 # Sends one request (add a friend, block, accept…), shows its error if

@@ -135,17 +135,21 @@ func _status(server: GameServer, client: Dictionary, game: String) -> String:
 	return ""
 
 
-# Puts tiles whose yellow face spells `word` into player 0's hand.
+# Puts tiles whose yellow face spells `word` into player 0's hand (from
+# any hand: all 3 M's are in player 0's about once in 1000 deals).
 func _word_in_hand(a_session: GameSession, word: String) -> Array[int]:
 	var indexes: Array[int] = []
+	var places := [a_session.bag.undrawn_tiles(), a_session.bag.hand(1), a_session.bag.hand(0)]
 	for letter in word:
 		var found := false
-		for place in [a_session.bag.undrawn_tiles(), a_session.bag.hand(1)]:
+		for place in places:
 			for tile in place:
-				if not found and tile.front_letter() == letter and tile.is_showing_front():
+				var index: int = a_session.pool.tiles.find(tile)
+				var fits: bool = tile.front_letter() == letter and tile.is_showing_front()
+				if not found and fits and index not in indexes:
 					place.erase(tile)
 					a_session.bag.hand(0).append(tile)
-					indexes.append(a_session.pool.tiles.find(tile))
+					indexes.append(index)
 					found = true
 	return indexes
 
@@ -292,6 +296,18 @@ func _test_game_flow() -> void:
 	_check(expected > 0 and after.turns.player_score(0) == expected, "...worth what it's worth live (%d)" % expected)
 	_check(is_equal_approx(after.play_time, 30.0), "...the clock counts 30 s, not the 9999 claimed")
 	_check(after.turns.current_player_id() == 1, "...and it's Bob's turn")
+	view = _reply(_send(server, alice, {"type": "get_game", "id": 40, "game": game}))
+	_check(view["online"]["turns_played"] == 1, "...one turn played, the view says")
+
+	# Bob passes (no actions): Alice's turn again. Her word sent once more
+	# (its reply lost, say) carries the count it was played on: refused.
+	out = _send(server, clients["Bob"], {"type": "submit_turn", "id": 41, "game": game, "actions": [], "seconds": 1, "turns_played": 1})
+	_check(not _reply(out).has("error"), "Bob passes")
+	var replay := {"type": "submit_turn", "id": 42, "game": game, "actions": actions, "seconds": 1, "turns_played": 0}
+	_check(_reply(_send(server, alice, replay)).get("error") == "game_changed", "Alice's word sent again is refused")
+	_check(server.session(game).turns.player_score(0) == expected, "...and isn't counted twice")
+	replay["turns_played"] = "x"
+	_check(_reply(_send(server, alice, replay)).get("error") == "bad_request", "a count that isn't a number is refused")
 
 	# Ending, revoking, restarting, cleaning up.
 	out = _send(server, clients["Bob"], {"type": "end_game", "id": 29, "game": game})
