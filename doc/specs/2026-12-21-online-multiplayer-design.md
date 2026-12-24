@@ -205,7 +205,7 @@ refused. **(call — exact field names left to the builder)**
 | `accept_invitation {game}` / `decline_invitation {game}` | ok |
 | `start_game {game}` (creator only, ≥2 players) | ok |
 | `get_game {game}` | my view of the game (below) |
-| `submit_turn {game, actions, seconds}` | ok + my new view, or the reason it was refused |
+| `submit_turn {game, actions, seconds, turns_played}` | ok + my new view, or the reason it was refused; `turns_played` (the count in the view the turn was played on, optional for 5.0.0 apps) out of date: "game_changed", so a turn sent again after its reply was lost isn't played twice |
 | `end_game {game}` (any player) | ok: a waiting game is deleted, a started one finished with the scores as they stand |
 
 The server also **pushes** a `game_updated {game}` message to every
