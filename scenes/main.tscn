@@ -625,7 +625,7 @@ text="Reprendre une partie"
 [node name="OnlineButton" type="Button" parent="BoxLid/Box/Hinge/Lid/CardArea/Card/Items/StartMenu" unique_id=1130481393]
 layout_mode=2
 size_flags_horizontal=4
-text="En ligne"
+text="Jouer en ligne"
 
 [node name="Prompt" type="Label" parent="BoxLid/Box/Hinge/Lid/CardArea/Card/Items/StartMenu" unique_id=1427638285]
 theme_type_variation=&"InkLabel"

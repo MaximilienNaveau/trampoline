@@ -83,7 +83,7 @@ var _timer_enabled: bool = false
 # screen edge.
 # The start menu on the box lid (see start_card.gd).
 @onready var _start_card: Control = $BoxLid/Box/Hinge/Lid/CardArea/Card/Items
-# Its "En ligne" menu, and the connection to the server it uses (created in
+# Its "Jouer en ligne" menu, and the connection to the server it uses (created in
 # `_ready`: a node, so its `_process` reads the socket every frame).
 @onready var _online_menu: OnlineMenu = $BoxLid/Box/Hinge/Lid/CardArea/Card/Items/Online
 var _online_client := OnlineClient.new()

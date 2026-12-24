@@ -51,7 +51,7 @@ each source and licence noted in an assets README.
       reverse proxy (the Let's Encrypt certificate) to the server; the
       Bbox's IPv6 firewall and IPv4 forwarding, DSM's firewall. Reached
       from a phone on 4G.
-- [x] Online play in the game: "En ligne" on the start card, a name
+- [x] Online play in the game: "Jouer en ligne" on the start card, a name
       chosen once, friends (add by exact name, filter, remove, block and
       unblock), invitations, the online games listed there (never in
       "Reprendre une partie"), playing a turn and sending it, the others'

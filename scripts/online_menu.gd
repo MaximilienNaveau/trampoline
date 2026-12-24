@@ -1,4 +1,4 @@
-# "En ligne", on the start card (see start_card.gd), in four pages (see
+# "Jouer en ligne", on the start card (see start_card.gd), in four pages (see
 # doc/specs/2026-12-24-online-menu-pages-design.md): my games, a new game
 # (its players, then OK), a friend picker for it, and my friends to remove,
 # block or unblock. The talking is OnlineClient's job (see
@@ -137,7 +137,7 @@ func _notification(what: int) -> void:
 
 # "Retour"/"Annuler": the picker leads back to the new game, the other
 # pages to the games, and the games page (or no page: the name prompt,
-# an error) out of "En ligne".
+# an error) out of "Jouer en ligne".
 func _on_back() -> void:
 	if _picker_page.visible:
 		_show_new_game()

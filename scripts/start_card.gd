@@ -1,6 +1,6 @@
 # The cream card on the box lid (see box_lid.gd): the title, the tagline,
 # and the start menu — "Reprendre une partie" (then the list of games in
-# progress), "En ligne" (see online_menu.gd), how many players (then their names),
+# progress), "Jouer en ligne" (see online_menu.gd), how many players (then their names),
 # "Jeu libre", the crosswords, "Comment jouer". It only reports what the
 # player chose, through its signals; main.gd starts it.
 #
@@ -35,7 +35,7 @@ var _player_count := 0
 @onready var _saved_games: Control = $SavedGames
 @onready var _saved_scroll: ScrollContainer = $SavedGames/Scroll
 @onready var _saved_list: VBoxContainer = $SavedGames/Scroll/List
-# "En ligne": friends and games on the server (see online_menu.gd).
+# "Jouer en ligne": friends and games on the server (see online_menu.gd).
 @onready var _online: OnlineMenu = $Online
 # The 4 name fields, indexed 0..3 to match player_id — only the first
 # `_player_count` of them are shown (see `_on_player_count_chosen`).
@@ -124,7 +124,7 @@ func _show_saved_games() -> void:
 		row.add_child(delete_button)
 
 
-# "En ligne": the online menu instead of the start menu. Also how main.gd
+# "Jouer en ligne": the online menu instead of the start menu. Also how main.gd
 # comes back from an online game.
 func show_online() -> void:
 	_start_menu.visible = false

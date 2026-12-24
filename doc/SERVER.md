@@ -9,7 +9,7 @@ It is the same Godot project, run without a window on
 `scenes/server.tscn`. The game's exports leave it out
 (`export_presets.cfg`).
 
-In the game, "En ligne" on the start card (`scripts/online_menu.gd`)
+In the game, "Jouer en ligne" on the start card (`scripts/online_menu.gd`)
 connects through `scripts/online_client.gd` to
 `wss://arbre-mojo.synology.me:20301`, with a device key kept in
 `user://online.json`. A turn is sent as the list of moves made
