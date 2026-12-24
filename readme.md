@@ -34,6 +34,29 @@ older Unity versions, so they install over those.
 
 </details>
 
+<details>
+<summary>Android blocks the installation ("unverified developer")</summary>
+
+Google is gradually requiring developers to register their identity with
+it, and Android may refuse apps from those who haven't. You can still allow
+them; this is set up once and includes a 24-hour wait:
+
+1. [Enable the developer options](https://www.android.com/intl/en_uk/articles/enable-android-developer-settings/)
+   on your phone.
+2. In the developer options, open "Apps from unverified developers" and
+   turn on "Allow apps from unverified developers".
+3. Confirm that nobody is pressuring you to do this, then restart the phone.
+4. Wait 24 hours, go back to the same setting, and allow these apps for
+   7 days or indefinitely. Choose "indefinitely" to keep getting updates.
+5. Install the game. If a warning appears, tap "Install anyway".
+
+You can turn the developer options off again afterwards. This applies to
+every app you install, not only this one, so keep installing only from
+sources you trust. The exact wording may differ between phones; see
+[Google's FAQ](https://developer.android.com/developer-verification/guides/faq).
+
+</details>
+
 ### Web
 
 Play directly in the browser: https://maximiliennaveau.github.io/trampoline/
