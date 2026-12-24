@@ -1,4 +1,4 @@
-[gd_resource type="Theme" load_steps=16 format=3]
+[gd_resource type="Theme" load_steps=18 format=3]
 
 [ext_resource type="FontVariation" path="res://assets/fonts/jost_semibold.tres" id="1_wl1kw"]
 [ext_resource type="FontVariation" path="res://assets/fonts/jost_medium.tres" id="2_lu33j"]
@@ -127,6 +127,9 @@ corner_radius_bottom_left = 4
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_357y2"]
 bg_color = Color(0.149, 0.157, 0.165, 1)
 
+[sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_section"]
+content_margin_top = 16.0
+
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_menu"]
 content_margin_left = 10.0
 content_margin_top = 10.0
@@ -142,6 +145,22 @@ corner_radius_top_left = 6
 corner_radius_top_right = 6
 corner_radius_bottom_right = 6
 corner_radius_bottom_left = 6
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_row_box"]
+content_margin_left = 6.0
+content_margin_top = 6.0
+content_margin_right = 6.0
+content_margin_bottom = 6.0
+draw_center = false
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.373, 0.639, 0.451, 1)
+corner_radius_top_left = 4
+corner_radius_top_right = 4
+corner_radius_bottom_right = 4
+corner_radius_bottom_left = 4
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_done_normal"]
 content_margin_left = 10.0
@@ -202,8 +221,14 @@ LineEdit/styles/focus = SubResource("StyleBoxFlat_bcf2e")
 LineEdit/styles/normal = SubResource("StyleBoxFlat_7g2p0")
 InkLabel/base_type = &"Label"
 InkLabel/colors/font_color = Color(0.212, 0.227, 0.259, 1)
+SectionLabel/base_type = &"InkLabel"
+ErrorLabel/base_type = &"Label"
+ErrorLabel/colors/font_color = Color(0.784, 0.275, 0.235, 1)
+SectionLabel/styles/normal = SubResource("StyleBoxEmpty_section")
 Panel/styles/panel = SubResource("StyleBoxFlat_357y2")
 PanelContainer/styles/panel = SubResource("StyleBoxFlat_menu")
+RowBox/base_type = &"PanelContainer"
+RowBox/styles/panel = SubResource("StyleBoxFlat_row_box")
 PrimaryButton/base_type = &"Button"
 PrimaryButton/colors/font_color = Color(1, 0.97, 0.93, 1)
 PrimaryButton/colors/font_hover_color = Color(1, 0.97, 0.93, 1)

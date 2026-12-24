@@ -47,8 +47,10 @@ func _ready() -> void:
 	visibility_changed.connect(_on_visibility_changed)
 
 
-# Shows how `session` ended, `names[i]` being player i's name.
-func show_result(session: GameSession, names: Array[String]) -> void:
+# Shows how `session` ended, `names[i]` being player i's name; "Rejouer"
+# only if `can_replay` (an online game can't be replayed from here).
+func show_result(session: GameSession, names: Array[String], can_replay := true) -> void:
+	$Center/Card/Items/Buttons/ReplayButton.visible = can_replay
 	_title.text = "Temps écoulé !" if session.ended_by_time else "Partie terminée !"
 	var winners := session.winner_ids()
 	var score := session.turns.player_score(winners[0])
