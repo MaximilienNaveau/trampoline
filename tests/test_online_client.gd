@@ -42,6 +42,7 @@ func _initialize() -> void:
 	await _test_request_reply()
 	await _test_push()
 	await _test_unreachable_server()
+	await _test_timeout_then_reconnect()
 	await _test_ipv6_first()
 
 	_pump.free()
@@ -148,6 +149,29 @@ func _test_unreachable_server() -> void:
 	var started := Time.get_ticks_msec()
 	_check(await client.connect_as() == "unreachable", "a closed port: unreachable")
 	_check(Time.get_ticks_msec() - started < 3000, "...within about the timeout")
+	client.queue_free()
+
+
+# A server that stops answering (its pump paused): the request gives up and
+# drops the socket, and the next one connects again.
+func _test_timeout_then_reconnect() -> void:
+	var client := _client(_SETTINGS)
+	await client.connect_as()
+	client.timeout_seconds = 0.5
+	var drops := []
+	client.disconnected.connect(func() -> void: drops.append(true))
+	_pump.set_process(false)
+	var reply := await client.request("list_friends")
+	_check(reply.get("error") == "unreachable" and not client.is_online(), "no answer: unreachable, and the socket dropped")
+	reply = await client.request("list_friends")
+	_check(reply.has("error"), "...still no server: the reconnect fails")
+	for i in range(5):
+		await process_frame
+	_check(drops.size() == 1, "...and only the lost connection is announced, not the failed one")
+	_pump.set_process(true)
+	client.timeout_seconds = 5.0
+	reply = await client.request("list_friends")
+	_check(reply.has("friends"), "the server back: the next request reconnects and succeeds")
 	client.queue_free()
 
 

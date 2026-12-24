@@ -20,7 +20,8 @@ const ATTEMPT_SECONDS := 3.0
 # A signal is Godot's observer pattern: `game_updated.emit(x)` calls every
 # function connected with `game_updated.connect(f)` (like a Python callback list).
 signal game_updated(game_id: String)
-# The connection was lost after having been open.
+# A connection the server had welcomed (hello accepted) was lost. One that
+# never got that far says nothing, so a failed reconnect can't repeat it.
 signal disconnected
 
 # Variables rather than constants so tests can point them elsewhere.
@@ -31,7 +32,8 @@ var timeout_seconds := 10.0
 var _socket: WebSocketPeer
 # True while `_open` runs: a second `connect_as` then waits for it.
 var _opening := false
-var _was_open := false
+# True once the server accepted a hello on `_socket`.
+var _welcomed := false
 var _next_id := 1
 # Answers received and not yet collected by their `request`: id -> reply.
 var _replies := {}
@@ -74,6 +76,7 @@ func connect_as(wanted_name: String = "") -> String:
 	var reply := await request("hello", fields)
 	if reply.has("error"):
 		return reply["error"]
+	_welcomed = true
 	_name = reply["name"]
 	_save_settings()
 	return ""
@@ -90,6 +93,9 @@ func _open() -> void:
 	var targets := await _targets(deadline)
 	for i in range(targets.size()):
 		_socket = WebSocketPeer.new()
+		# A ping every 20 s: the reverse proxy doesn't close an idle
+		# connection, and a dead one (no pong back) is closed by Godot.
+		_socket.heartbeat_interval = 20.0
 		_socket.connect_to_url(targets[i][0], targets[i][1])
 		# The last address gets whatever time is left.
 		var give_up := deadline if i == targets.size() - 1 else minf(deadline, Time.get_ticks_msec() + ATTEMPT_SECONDS * 1000.0)
@@ -137,9 +143,18 @@ func _targets(deadline: float) -> Array:
 
 # Sends `{type, id, ...fields}` and returns the server's answer with the
 # same id, or `{"error": "unreachable"}` if the socket closes or too long passes.
+# Connects (again) first if needed, returning why if that fails.
 func request(type: String, fields := {}) -> Dictionary:
+	# "hello" is what `connect_as` itself sends. `_opening`: don't get ahead
+	# of the hello of a connection still being made.
+	if type != "hello" and (not is_online() or _opening):
+		var error := await connect_as()
+		if error != "":
+			return {"error": error}
 	if not is_online():
 		return {"error": "unreachable"}
+	# The socket this request goes on: a later one won't bring its answer.
+	var socket := _socket
 	var id := _next_id
 	_next_id += 1
 	var message := fields.duplicate()
@@ -148,7 +163,12 @@ func request(type: String, fields := {}) -> Dictionary:
 	_socket.send_text(JSON.stringify(message))
 	var deadline := Time.get_ticks_msec() + timeout_seconds * 1000.0
 	while not _replies.has(id):
-		if not is_online() or Time.get_ticks_msec() > deadline:
+		if socket != _socket or not is_online():
+			return {"error": "unreachable"}
+		if Time.get_ticks_msec() > deadline:
+			# A silent connection is taken for dead (a phone that slept can
+			# look connected for minutes): the next request makes a new one.
+			_drop()
 			return {"error": "unreachable"}
 		await get_tree().process_frame
 	var reply: Dictionary = _replies[id]
@@ -172,10 +192,20 @@ func _process(_delta: float) -> void:
 			_replies[int(message["id"])] = message
 		elif message.get("type") == "game_updated":
 			game_updated.emit(str(message.get("game")))
-	var open := _socket.get_ready_state() == WebSocketPeer.STATE_OPEN
-	if _was_open and not open:
-		disconnected.emit()
-	_was_open = open
+	# `_socket` may be null by now: a `game_updated` listener can drop it.
+	if _welcomed and not is_online():
+		_drop()
+
+
+# Closes and forgets the socket.
+func _drop() -> void:
+	_socket.close()
+	_socket = null
+	if _welcomed:
+		_welcomed = false
+		# `call_deferred` runs it at the end of this frame: after the caller
+		# of the timed-out `request` has dealt with its answer.
+		disconnected.emit.call_deferred()
 
 
 # Reads the key and name saved by an earlier run; a missing or corrupt file

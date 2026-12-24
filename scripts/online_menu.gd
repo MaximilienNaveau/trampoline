@@ -89,6 +89,8 @@ func open() -> void:
 	visible = true
 	if not client.game_updated.is_connected(_on_game_updated):
 		client.game_updated.connect(_on_game_updated)
+		# Lists again (which reconnects): pushes may have been missed.
+		client.disconnected.connect(_on_game_updated.bind(""))
 	_show_status("Connexion…")
 	_name_form.visible = false
 	_show_page(null)
@@ -102,6 +104,14 @@ func _show_page(page: Control) -> void:
 		each.visible = each == page
 	_back_button.text = "Annuler" if page == _new_game_page else "Retour"
 	_ok_button.visible = page == _new_game_page
+
+
+# Godot calls `_notification` for engine-wide events: this one when the app
+# returns to the foreground (on Android), maybe after missing pushes.
+func _notification(what: int) -> void:
+	# `client` check: only once `open` has been used.
+	if what == NOTIFICATION_APPLICATION_RESUMED and client != null and client.saved_name() != "":
+		_on_game_updated("")
 
 
 # "Retour"/"Annuler": the picker leads back to the new game, the other

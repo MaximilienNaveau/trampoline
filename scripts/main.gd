@@ -276,6 +276,7 @@ func _ready() -> void:
 	_online_menu.client = _online_client
 	_online_menu.game_opened.connect(_open_online_game)
 	_online_client.game_updated.connect(_on_online_game_updated)
+	_online_client.disconnected.connect(_refetch_online_game)
 	_end_screen.replay_pressed.connect(_on_replay_pressed)
 	_end_screen.menu_pressed.connect(_start_new_game)
 	_new_game_button.pressed.connect(_on_new_game_pressed)
@@ -486,7 +487,7 @@ func _on_saved_game_chosen(path: String) -> void:
 func _open_online_game(game_id: String) -> void:
 	# "" when coming from the menu, else the game on screen.
 	var shown := _online_game
-	var view := await _online_request("get_game", {"game": game_id})
+	var view := await _online_client.request("get_game", {"game": game_id})
 	# Left the game (or opened another) while waiting: too late.
 	if _online_game != shown:
 		return
@@ -524,12 +525,12 @@ func _on_online_game_updated(game_id: String) -> void:
 	_open_online_game(game_id)
 
 
-# `_online_client.request`, after connecting again if the connection
-# dropped meanwhile (the phone slept…). A coroutine: callers `await` it.
-func _online_request(type: String, fields: Dictionary) -> Dictionary:
-	if not _online_client.is_online():
-		await _online_client.connect_as()
-	return await _online_client.request(type, fields)
+# The app is back from the background, or the connection dropped: pushes
+# may have been missed, so the online game on screen is fetched again (which
+# reconnects). A finished game can't have changed.
+func _refetch_online_game() -> void:
+	if _online_game != "" and not _session.is_game_over():
+		_on_online_game_updated(_online_game)
 
 
 # Shows `session`, a new or resumed turn-based game, and starts its turn.
@@ -621,6 +622,9 @@ func _start_game_music(music: AudioStream) -> void:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_DRAG_BEGIN:
 		_sound_effects.play("tile_pick")
+	# Android sends this one when the app returns to the foreground.
+	elif what == NOTIFICATION_APPLICATION_RESUMED:
+		_refetch_online_game()
 
 
 # Whether a crossword puzzle is the one currently active — always
@@ -776,7 +780,7 @@ func _on_end_turn_pressed() -> void:
 	if _online_game != "":
 		var seconds := _session.play_time - _online_play_time
 		var fields := {"game": _online_game, "actions": _turn.actions, "seconds": seconds}
-		view = await _online_request("submit_turn", fields)
+		view = await _online_client.request("submit_turn", fields)
 		if view.has("error"):
 			_input_blocker.visible = false
 			if view["error"] == "unreachable":
