@@ -12,6 +12,9 @@ const PROTOCOL := 1
 const MAX_PLAYERS := 4
 # `user://` is Godot's per-user writable folder (like ~/.local/share/<app>).
 const SETTINGS_PATH := "user://online.json"
+# How long each of the server's addresses gets before the next is tried
+# (see `_open`).
+const ATTEMPT_SECONDS := 3.0
 
 # Pushed by the server, without being asked: a game of mine changed.
 # A signal is Godot's observer pattern: `game_updated.emit(x)` calls every
@@ -26,6 +29,8 @@ var settings_path := SETTINGS_PATH
 var timeout_seconds := 10.0
 
 var _socket: WebSocketPeer
+# True while `_open` runs: a second `connect_as` then waits for it.
+var _opening := false
 var _was_open := false
 var _next_id := 1
 # Answers received and not yet collected by their `request`: id -> reply.
@@ -55,22 +60,14 @@ func connect_as(wanted_name: String = "") -> String:
 		_key = Crypto.new().generate_random_bytes(32).hex_encode()
 	if not is_online():
 		# A second call while the first is still opening the socket waits
-		# for that same socket rather than opening another.
-		if _socket == null or _socket.get_ready_state() != WebSocketPeer.STATE_CONNECTING:
-			_socket = WebSocketPeer.new()
-			_socket.connect_to_url(url)
-		var deadline := Time.get_ticks_msec() + timeout_seconds * 1000.0
-		# `_process` (below) polls the socket each frame; here we just wait.
-		while not is_online():
-			# null: another call waiting on the same socket gave up first.
-			if (
-				_socket == null
-				or _socket.get_ready_state() == WebSocketPeer.STATE_CLOSED
-				or Time.get_ticks_msec() > deadline
-			):
-				_socket = null
-				return "unreachable"
-			await get_tree().process_frame
+		# for it rather than opening another.
+		if _opening:
+			while _opening:
+				await get_tree().process_frame
+		else:
+			await _open()
+		if not is_online():
+			return "unreachable"
 	var fields := {"protocol": PROTOCOL, "key": _key}
 	if wanted_name != "":
 		fields["name"] = wanted_name
@@ -80,6 +77,62 @@ func connect_as(wanted_name: String = "") -> String:
 	_name = reply["name"]
 	_save_settings()
 	return ""
+
+
+# Opens `_socket` to `url`, giving up after `timeout_seconds`. A server
+# name with several addresses gets them one at a time, IPv6 first, each
+# for ATTEMPT_SECONDS: at home, behind the Bbox, the public IPv4 address
+# doesn't lead back to the NAS, and Godot alone would wait on it until the
+# system gives up. The certificate is still checked against the name.
+func _open() -> void:
+	_opening = true
+	var deadline := Time.get_ticks_msec() + timeout_seconds * 1000.0
+	var targets := await _targets(deadline)
+	for i in range(targets.size()):
+		_socket = WebSocketPeer.new()
+		_socket.connect_to_url(targets[i][0], targets[i][1])
+		# The last address gets whatever time is left.
+		var give_up := deadline if i == targets.size() - 1 else minf(deadline, Time.get_ticks_msec() + ATTEMPT_SECONDS * 1000.0)
+		# `_process` (below) polls the socket each frame; here we just wait.
+		while _socket.get_ready_state() == WebSocketPeer.STATE_CONNECTING and Time.get_ticks_msec() < give_up:
+			await get_tree().process_frame
+		if is_online():
+			break
+		_socket.close()
+		_socket = null
+	_opening = false
+
+
+# [url, TLS options] pairs to try, in order: one per address of `url`'s
+# host name, IPv6 first, with the certificate checked against that name
+# (`TLSOptions.client(null, name)`: the system's trusted authorities, and
+# this name instead of the address). Just `url` itself when its host is
+# already an address (the tests' "ws://127.0.0.1:…") or doesn't resolve.
+func _targets(deadline: float) -> Array:
+	# `parse_url`-like split: "wss://", host, ":20301…" (the rest).
+	var scheme := url.get_slice("://", 0) + "://"
+	var rest := url.get_slice("://", 1)
+	var host := rest.get_slice(":", 0).get_slice("/", 0)
+	var tail := rest.substr(host.length())
+	if host.is_valid_ip_address():
+		return [[url, null]]
+	# Asked in the background (`IP`, Godot's DNS resolver), so the game
+	# keeps drawing meanwhile.
+	var query := IP.resolve_hostname_queue_item(host)
+	while IP.get_resolve_item_status(query) == IP.RESOLVER_STATUS_WAITING and Time.get_ticks_msec() < deadline:
+		await get_tree().process_frame
+	var addresses: Array = []
+	if IP.get_resolve_item_status(query) == IP.RESOLVER_STATUS_DONE:
+		addresses = IP.get_resolve_item_addresses(query)
+	IP.erase_resolve_item(query)
+	# IPv6 addresses (they contain ":") first, each family in DNS order.
+	var ipv6 := addresses.filter(func(address: String) -> bool: return address.contains(":"))
+	var ipv4 := addresses.filter(func(address: String) -> bool: return not address.contains(":"))
+	var targets: Array = []
+	for address: String in ipv6 + ipv4:
+		var shown := "[%s]" % address if address.contains(":") else address
+		targets.append([scheme + shown + tail, TLSOptions.client(null, host)])
+	return targets if not targets.is_empty() else [[url, null]]
 
 
 # Sends `{type, id, ...fields}` and returns the server's answer with the

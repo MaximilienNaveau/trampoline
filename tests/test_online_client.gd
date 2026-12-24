@@ -42,6 +42,7 @@ func _initialize() -> void:
 	await _test_request_reply()
 	await _test_push()
 	await _test_unreachable_server()
+	await _test_ipv6_first()
 
 	_pump.free()
 	_server_node.free()
@@ -147,4 +148,18 @@ func _test_unreachable_server() -> void:
 	var started := Time.get_ticks_msec()
 	_check(await client.connect_as() == "unreachable", "a closed port: unreachable")
 	_check(Time.get_ticks_msec() - started < 3000, "...within about the timeout")
+	client.queue_free()
+
+
+# The server listens on 127.0.0.1 only: "localhost" (::1, then 127.0.0.1)
+# must try IPv6 first and still get in over IPv4.
+func _test_ipv6_first() -> void:
+	var client := _client(_SETTINGS)
+	client.url = "ws://localhost:%d" % _port
+	var targets: Array = await client._targets(Time.get_ticks_msec() + 5000.0)
+	# Godot writes ::1 out in full.
+	_check(targets[0][0] == "ws://[0:0:0:0:0:0:0:1]:%d" % _port, "a host name's IPv6 address comes first")
+	_check(targets[-1][0] == "ws://127.0.0.1:%d" % _port, "...then its IPv4 one")
+	_check(targets.all(func(target: Array) -> bool: return target[1] is TLSOptions), "...each checking the certificate against the name")
+	_check(await client.connect_as() == "", "IPv6 refused: in over IPv4")
 	client.queue_free()
