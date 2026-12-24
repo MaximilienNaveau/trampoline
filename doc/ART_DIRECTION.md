@@ -58,13 +58,13 @@ colours anywhere else.
 | `ribbon` | `#E4733A` | The **single** primary action per screen ("Fin du tour", "Commencer") |
 | `felt` | `#26282A` | In-game background (desk mat) |
 | `cream_text` | `#F3EFD8` | Text on `felt` / `frame_paint` |
-| `error` | `#C8463C` | Broken turn / invalid word only |
+| `error` | `#C8463C` | Broken turn / invalid word, and every error message |
 | `valid` | `#F6F1C0` | Short glow on a newly validated word |
 
 Rules:
 - `ribbon` orange appears **once** per screen. If two things are orange,
   one of them is wrong.
-- `error` red only for rule violations, never for decoration.
+- `error` red only for rule violations and error messages, never for decoration.
 - The yellow/green of the tiles never appears in UI chrome, so a tile is
   never confused with a button.
 

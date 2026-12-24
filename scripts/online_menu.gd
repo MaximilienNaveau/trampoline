@@ -25,6 +25,16 @@ const _ERRORS := {
 	"too_many_invites": "Trop d'invitations aujourd'hui.",
 	"too_many_adds": "Trop d'amis ajoutés aujourd'hui.",
 	"unknown_game": "Cette partie n'existe plus.",
+	"too_few_players": "Personne n'a encore accepté.",
+	"not_creator": "Seul le créateur peut commencer la partie.",
+	"started": "La partie a déjà commencé.",
+	"not_playing": "Cette partie n'est pas en cours.",
+	"not_your_turn": "Ce n'est pas ton tour.",
+	"turn_refused": "Tour refusé par le serveur.",
+	"revoked": "Ce compte a été désactivé.",
+	"too_many_accounts": "Trop de nouveaux joueurs aujourd'hui, réessaie demain.",
+	"bad_request": "Demande refusée par le serveur.",
+	"not_hello": "Connexion impossible",
 }
 
 # Set by main.gd before `open` is called.
@@ -79,7 +89,7 @@ func open() -> void:
 	visible = true
 	if not client.game_updated.is_connected(_on_game_updated):
 		client.game_updated.connect(_on_game_updated)
-	_status.text = "Connexion…"
+	_show_status("Connexion…")
 	_name_form.visible = false
 	_show_page(null)
 	_show_connection(await client.connect_as())
@@ -116,13 +126,26 @@ func _on_name_chosen() -> void:
 func _show_connection(error: String) -> void:
 	_name_form.visible = error in ["unknown_key", "bad_name", "name_taken"]
 	if error == "unknown_key":
-		_status.text = "Ton nom de joueur :"
+		_show_status("Ton nom de joueur :")
 	elif error != "":
-		_status.text = _ERRORS.get(error, error)
+		_show_error(error)
 	else:
-		_status.text = _name_line()
+		_show_status(_name_line())
 		_show_page(_games_page)
 		await _refresh()
+
+
+# The status line in ink: my name, or what is going on.
+func _show_status(text: String) -> void:
+	_status.theme_type_variation = &"InkLabel"
+	_status.text = text
+
+
+# The status line in red (`ErrorLabel`, assets/theme.tres): what the server
+# code `error` means, or the code itself if unknown.
+func _show_error(error: String) -> void:
+	_status.theme_type_variation = &"ErrorLabel"
+	_status.text = _ERRORS.get(error, error)
 
 
 func _name_line() -> String:
@@ -139,7 +162,10 @@ func _on_game_updated(_game_id: String) -> void:
 # refused, and lists everything again. Returns whether it was accepted.
 func _act(type: String, fields: Dictionary) -> bool:
 	var reply := await client.request(type, fields)
-	_status.text = _ERRORS.get(reply["error"], reply["error"]) if reply.has("error") else _name_line()
+	if reply.has("error"):
+		_show_error(reply["error"])
+	else:
+		_show_status(_name_line())
 	await _refresh()
 	return not reply.has("error")
 
@@ -150,7 +176,7 @@ func _refresh() -> void:
 	var games := await client.request("list_games")
 	for reply in [friends, games]:
 		if reply.has("error"):
-			_status.text = _ERRORS.get(reply["error"], reply["error"])
+			_show_error(reply["error"])
 			return
 	_friends = friends["friends"]
 	# A picked friend who is no longer one (removed, gone) leaves the game.
