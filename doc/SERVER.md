@@ -18,8 +18,11 @@ is rebuilt from the server's view of it (`scripts/online_game.gd`).
 Online games are never saved on the device.
 
 The Synology package: `nix build .#server-spk`, see
-[../nas/README.md](../nas/README.md). Not done yet: online play in the
-game itself, and the network setup (DSM reverse proxy, Bbox).
+[../nas/README.md](../nas/README.md), which also lists the network setup
+(DSM reverse proxy, Bbox). The reverse proxy for 20301 must accept any
+Host (`*`), with the *WebSocket* headers and 3600 s timeouts: the game
+connects to the server's IPv6 address first and then sends that address
+as its Host.
 
 ## Commands
 

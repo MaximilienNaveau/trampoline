@@ -26,11 +26,16 @@ proxy holds the TLS certificate and passes the connection on to
 its IPv4 address with other customers and only forwards those ports to
 us, and the same number has to work over IPv6.
 
-- *Control Panel → Login Portal → Advanced → Reverse Proxy*: HTTPS,
-  `arbre-mojo.synology.me`, 20301 → HTTP, `localhost`, 47300, with the
-  *WebSocket* custom headers and timeouts raised to 3600 s (the server
-  sends no keep-alive, and an idle game connection would otherwise drop
-  after 60 s).
+- *Control Panel → Login Portal → Advanced → Reverse Proxy*: HTTPS, any
+  host (`*`), 20301 → HTTP, `localhost`, 47300, with the *WebSocket* custom
+  headers and timeouts raised to 3600 s.
+  - Any host: the game tries the server's IPv6 address first (at home the
+    Bbox doesn't lead the public IPv4 back to the NAS) and then sends that
+    address as its Host. An entry for `arbre-mojo.synology.me` only would
+    turn every such connection away, with nothing saying why.
+  - The headers make the proxy pass WebSockets on.
+  - The timeouts keep an idle game connection open (the game also pings
+    every 20 s; the default is 60 s).
 - *Control Panel → Security → Certificate → Settings*: the Let's Encrypt
   certificate for that proxy entry.
 - DSM's firewall, if on, and the box: TCP 20301 open to the NAS, both IPv4
