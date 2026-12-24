@@ -14,10 +14,6 @@
 # online_play.gd) is a turn-based game the server keeps.
 extends Control
 
-# How long the end-turn notification takes to fade in/out (see
-# `_set_end_turn_message` below) — snapping straight to full opacity read
-# as too abrupt for something popping up over the header.
-const _END_TURN_MESSAGE_FADE_SECONDS := 0.25
 # How many hand tiles fit on one row on a phone held upright: the board's
 # 9 columns, minus the "À rendre" tray's room beside the hand (see
 # `_update_board_height_budget`).
@@ -61,11 +57,6 @@ var _shared_dictionary: FrenchDictionary
 # is a real OS thread, like std::thread / Python's threading.Thread.
 var _dictionary_thread := Thread.new()
 
-# Whether the turn timer (see doc/RULES.md's "3-minute soft/hard time
-# limit") is switched on right now — a player preference toggled via
-# OptionsPanel's `_timer_toggle`, independent of any particular
-# GameSession (it survives a New Game).
-var _timer_enabled: bool = false
 # The connection to the server the "Jouer en ligne" menu uses (a node,
 # added in `_ready`, so its `_process` reads the socket every frame).
 var _online_client := OnlineClient.new()
@@ -112,20 +103,8 @@ var _discard_tray: DiscardTray = $Layout/Margin/Content/PlayArea/HandArea/HandBa
 @onready var _game_over_banner: Label = $Layout/Margin/Content/GameOverBanner
 # Shown once a turn-based game is over (see end_screen.gd).
 @onready var _end_screen: EndScreen = $EndScreen
-# A floating notification, not part of the page's normal top-to-bottom
-# flow — declared as a direct child of Main in main.tscn (a sibling of
-# Layout, not nested inside it) so it draws OVER the header instead of
-# pushing the board down, and disappears on its own after
-# `_end_turn_message_timer` runs out (see `_set_end_turn_message` below).
-# `_end_turn_banner` is the whole colored box, `_end_turn_message` is just
-# its text. Its `z_index` (1 in main.tscn, 0 by default) draws it over
-# the nodes declared after it too — the box lid, the end screen — so an
-# online error shows wherever it happens. Its `mouse_filter` is "ignore"
-# (2 in main.tscn): taps go through it to the buttons underneath, since a
-# message only to be read must never swallow a tap meant for the game.
-@onready var _end_turn_banner: PanelContainer = $EndTurnMessage
-@onready var _end_turn_message: Label = $EndTurnMessage/Text
-@onready var _end_turn_message_timer: Timer = $EndTurnMessageTimer
+# The floating message over the header (see end_turn_banner.gd).
+@onready var _end_turn_banner: EndTurnBanner = $EndTurnMessage
 # "Quitter la partie" lives inside the "☰" dropdown menu (OptionsPanel)
 # instead of a permanently-visible row, to leave more of a small phone
 # screen for the board itself — see `_on_options_pressed`.
@@ -154,10 +133,10 @@ var _discard_tray: DiscardTray = $Layout/Margin/Content/PlayArea/HandArea/HandBa
 # sound_panel.gd).
 @onready var _sound_button: Button = $Layout/Margin/Content/TopBar/SoundButton
 @onready var _sound_panel: SoundPanel = $Layout/Margin/Content/SoundPanel
-@onready var _turn_timer_label: Label = $Layout/Margin/Content/TopBar/TurnTimerLabel
+# The optional 3-minute turn countdown (see turn_timer_label.gd).
+@onready var _turn_timer: TurnTimerLabel = $Layout/Margin/Content/TopBar/TurnTimerLabel
 # The game's one-hour clock in the header (see game_clock.gd).
 @onready var _game_clock: GameClock = $Layout/Margin/Content/TopBar/GameClock
-@onready var _turn_timer: Timer = $TurnTimer
 # Puts the board and hand back as they were when the turn began (see
 # GameSession.reset_turn).
 @onready var _reset_turn_button: Button = $Layout/Margin/Content/TopBar/ResetTurnButton
@@ -271,7 +250,7 @@ func _ready() -> void:
 	_online.dictionary = _dictionary
 	_online.game_shown.connect(_start_session)
 	_online.failed.connect(
-		func(error: String) -> void: _set_end_turn_message(OnlineMenu.error_text(error))
+		func(error: String) -> void: _end_turn_banner.say(OnlineMenu.error_text(error))
 	)
 	add_child(_online)
 	_end_screen.replay_pressed.connect(_on_replay_pressed)
@@ -284,7 +263,6 @@ func _ready() -> void:
 	_sound_button.pressed.connect(_on_sound_pressed)
 	_sound_panel.changed.connect(_update_sound_icon)
 	_update_sound_icon()
-	_end_turn_message_timer.timeout.connect(_on_end_turn_message_timer_timeout)
 	# `confirmed` fires when the dialog's own built-in OK button (relabeled
 	# "Quitter" — see scenes/main.tscn) is pressed.
 	_new_game_confirm_dialog.confirmed.connect(_start_new_game)
@@ -672,49 +650,19 @@ func _update_sound_icon() -> void:
 	_sound_button.icon = SoundPanel.SPEAKER_MUTED if silent else SoundPanel.SPEAKER
 
 
-# Called when OptionsPanel's timer CheckButton is switched. Turning it on
-# starts counting down immediately for whichever turn is already under
-# way (see `_restart_turn_timer`); turning it off just hides the
-# countdown rather than leaving a stale number on screen.
+# Called when OptionsPanel's timer CheckButton is switched: on, it starts
+# counting for whichever turn is already under way.
 func _on_timer_toggle_toggled(enabled: bool) -> void:
-	_timer_enabled = enabled
-	if enabled:
-		_restart_turn_timer()
-	else:
-		_turn_timer.stop()
-		_turn_timer_label.visible = false
+	_turn_timer.enabled = enabled
+	_restart_turn_timer()
 
 
-# Restarts the 3-minute countdown from the top — called whenever a new
-# turn actually begins (a fresh session, a successful End Turn, or a
-# loaded save) — but only if the timer is switched on AND a game is
-# actually in progress; a no-op otherwise (e.g. toggled on while still
-# at the start menu, with no `_session` yet to time).
+# Restarts the 3-minute countdown, when a turn actually begins — if a game
+# is under way (not toggled on at the start menu).
 func _restart_turn_timer() -> void:
-	if not _timer_enabled or _session == null:
-		return
-	# Online, only my own turns show it.
-	_turn_timer_label.visible = _can_play()
-	_turn_timer.start()
-
-
-# Runs every frame (defining `_process` is all a Node needs to opt in —
-# see board_cell.gd's `_gui_input` comment for the same idea applied to
-# input instead of per-frame updates) to keep the countdown label
-# showing the actual time left on `_turn_timer`. Once it reaches zero,
-# `time_left` just reads 0 from then on (Godot stops a one-shot Timer
-# there on its own) — this is the RULES.md "soft" limit: a reminder,
-# nothing is forced.
-func _process(_delta: float) -> void:
-	if not _timer_enabled or _session == null:
-		return
-	var seconds_left := int(ceil(_turn_timer.time_left))
-	if seconds_left > 0:
-		_turn_timer_label.remove_theme_color_override("font_color")
-		_turn_timer_label.text = "%d:%02d" % [seconds_left / 60, seconds_left % 60]
-	else:
-		_turn_timer_label.add_theme_color_override("font_color", Color(0.96, 0.4, 0.4, 1))
-		_turn_timer_label.text = "Temps écoulé !"
+	if _session != null:
+		# Online, only my own turns show it.
+		_turn_timer.restart(_can_play())
 
 
 # Whether the hour is ticking: only while someone is actually playing a
@@ -736,12 +684,12 @@ func _is_play_clock_running() -> bool:
 
 # Called when the End Turn button is pressed. `end_turn()` itself refuses
 # and returns false if an invalid word is currently on the board (see
-# word_challenge.gd) — in which case `_end_turn_message` explains why,
-# listing the offending word(s) (see `_format_end_turn_error` below).
+# word_challenge.gd) — in which case `_end_turn_banner` explains why,
+# listing the offending word(s) (see EndTurnBanner.refused_turn_text).
 # Cleared on success, since the turn actually ended.
 func _on_end_turn_pressed() -> void:
 	if not _session.can_end_turn():
-		_set_end_turn_message(_format_end_turn_error())
+		_end_turn_banner.say(EndTurnBanner.refused_turn_text(_session))
 		_refresh_views()
 		_board_view.shake_errors()
 		_sound_effects.play("word_invalid")
@@ -769,7 +717,7 @@ func _on_end_turn_pressed() -> void:
 	_board_view.hop(_session.turn_start.scored_cells(_session.board, _session.dictionary), 0.03)
 	await _scoreboard.play_turn_end(_session.turn_points(), _session.turn_bonuses())
 	_input_blocker.visible = false
-	_set_end_turn_message("")
+	_end_turn_banner.say("")
 	if _online.is_on():
 		_online.turn_counted(view)
 		return
@@ -919,51 +867,6 @@ func _set_status_text(label: Label, text: String) -> void:
 	label.visible = text != ""
 
 
-# Same idea as `_set_status_text` above, but for the end-turn notification
-# specifically: it's a `PanelContainer` (for its colored background, see
-# main.tscn's EndTurnBannerStyle), not a plain `Label`, so the text and the
-# visibility toggle land on two different nodes (see `_end_turn_banner`/
-# `_end_turn_message` above) — and, being a notification rather than a
-# persistent status line, it fades in, then fades back out on its own once
-# `_end_turn_message_timer` runs out (see `_on_end_turn_message_timer_
-# timeout` below) rather than staying up until something else clears it.
-func _set_end_turn_message(text: String) -> void:
-	_end_turn_message.text = text
-	_end_turn_message_timer.stop()
-	if text == "":
-		_fade_out_end_turn_banner()
-		return
-	_end_turn_banner.visible = true
-	_end_turn_banner.modulate.a = 0.0
-	# `create_tween()` hands back a fresh Tween — Godot's way of animating a
-	# property smoothly over time instead of jumping straight to the target
-	# value; `tween_property` says WHICH property (here, the banner's own
-	# alpha/transparency), to WHAT value, over how many seconds.
-	create_tween().tween_property(
-		_end_turn_banner, "modulate:a", 1.0, _END_TURN_MESSAGE_FADE_SECONDS
-	)
-	_end_turn_message_timer.start()
-
-
-# Called once `_end_turn_message_timer` (see main.tscn, 4 seconds, one-shot)
-# runs out — fades out whatever notification is currently showing, same as
-# if `_set_end_turn_message("")` had been called directly.
-func _on_end_turn_message_timer_timeout() -> void:
-	_fade_out_end_turn_banner()
-
-
-# Shared by both ways the notification can go away (an explicit clear, or
-# the timer running out) — animates its alpha back down to 0, then actually
-# hides it (`visible = false`) only once that finishes, so a still-fading
-# banner doesn't just vanish mid-fade.
-func _fade_out_end_turn_banner() -> void:
-	if not _end_turn_banner.visible:
-		return
-	var tween := create_tween()
-	tween.tween_property(_end_turn_banner, "modulate:a", 0.0, _END_TURN_MESSAGE_FADE_SECONDS)
-	tween.tween_callback(func(): _end_turn_banner.visible = false)
-
-
 # Redraws both views from the session's current state — the board, and
 # whichever player's turn it currently is, with what stops the turn from
 # ending framed in red (see board_view.gd's `refresh`). Also checks
@@ -1052,42 +955,6 @@ func _all_player_names() -> Array[String]:
 	return names
 
 
-# Builds the message shown by `_end_turn_banner` after a refused
-# `end_turn()` — names the actual invalid word(s) (see game_session.gd's
-# `invalid_words`), explains a broken single-row/single-word turn (see
-# `invalid_cells`) and/or emptied cells (see `emptied_cells`) rather than
-# just saying "no". Several can be true at once, so each gets its own line
-# rather than one crowding the others out.
-func _format_end_turn_error() -> String:
-	var messages: Array[String] = []
-
-	var words: Array[String] = []
-	var misplaced := false
-	for entry in _session.invalid_words():
-		if entry["misplaced"]:
-			misplaced = true
-		else:
-			words.append(entry["word"])
-	if misplaced:
-		messages.append("Les mots commencent à la première colonne.")
-	if words.size() == 1:
-		messages.append("Mot invalide : %s" % words[0])
-	elif words.size() > 1:
-		messages.append("Mots invalides : %s" % ", ".join(words))
-
-	if not _session.invalid_cells().is_empty():
-		messages.append(
-			"Les lettres jouées ce tour doivent former un seul mot, sur une seule ligne."
-		)
-
-	# Cells left empty that held a letter when the turn began (framed in
-	# red on the board, see GameSession.emptied_cells).
-	if not _session.emptied_cells().is_empty():
-		messages.append("Une case remplie au début du tour doit l'être encore à la fin.")
-
-	return "\n".join(messages)
-
-
 # Hides everything that depends on `_session` and shows `StartMenu`
 # again — used both by `_ready()` (before any game has started yet) and
 # by `_start_new_game()` (after abandoning one).
@@ -1109,11 +976,10 @@ func _return_to_start_menu() -> void:
 	_sound_panel.visible = false
 	_handoff_screen.visible = false
 	_end_screen.visible = false
-	_set_end_turn_message("")
+	_end_turn_banner.say("")
 	_set_status_text(_game_over_banner, "")
 	_scoreboard.hide_scores()
-	_turn_timer.stop()
-	_turn_timer_label.visible = false
+	_turn_timer.stop(true)
 	_game_clock.session = null
 	_game_music.fade_out()
 	_menu_music.fade_in()
