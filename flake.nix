@@ -19,7 +19,7 @@
       let
         pkgs = import nixpkgs { inherit system; };
         inherit (pkgs) lib;
-        version = "5.1.0";
+        version = "5.2.0";
 
         # Building for Android needs Google's Android SDK, whose licence
         # must be accepted (and which nixpkgs marks unfree): only this
