@@ -175,6 +175,9 @@ var _discard_tray: DiscardTray = $Layout/Margin/Content/PlayArea/HandArea/HandBa
 # Under the hand: "Trier", "Tout jaune", "Tout vert" (see hand_tiles.gd).
 @onready var _hand_tools: HBoxContainer = $Layout/Margin/Content/PlayArea/HandArea/HandTools
 @onready var _new_game_confirm_dialog: ConfirmationDialog = $NewGameConfirmDialog
+# Its text for a game on this device (set in main.tscn), kept to put back
+# after an online game has changed it.
+@onready var _local_quit_text := _new_game_confirm_dialog.dialog_text
 @onready var _palette_view: HandView = $Layout/Margin/Content/PlayArea/HandArea/PaletteView
 @onready var _clue_list_view: ClueListView = $Layout/Margin/Content/PlayArea/HandArea/ClueListView
 # Portrait's replacement for `_clue_list_view`: a "?" per board row that
@@ -644,11 +647,14 @@ func _is_crossword() -> bool:
 func _on_new_game_pressed() -> void:
 	_options_panel.visible = false
 	_sound_panel.visible = false
-	# Online, nothing to ask: the server keeps the game (only a turn in
-	# progress starts over next time).
-	if _online_game != "":
+	# Online, the server keeps the game: only my turn's moves can be lost.
+	# With none, nothing to ask.
+	if _online_game != "" and (not _can_play() or _turn.actions.is_empty()):
 		_start_new_game()
 		return
+	_new_game_confirm_dialog.dialog_text = (
+		_local_quit_text if _online_game == "" else "Quitter ? Ton tour en cours sera perdu."
+	)
 	_new_game_confirm_dialog.popup_centered()
 
 
