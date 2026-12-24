@@ -44,6 +44,8 @@ var client: OnlineClient
 var _friends: Array = []
 # The names picked for the new game so far (page "Nouvelle partie").
 var _invited: Array = []
+# True while the new game is being asked for: "OK" stays disabled.
+var _creating := false
 
 # The status line: my name, or what went wrong.
 @onready var _status: Label = $Status
@@ -79,7 +81,7 @@ func _ready() -> void:
 	# (`unbind(1)` drops that one argument, like a Python lambda *_).
 	_filter_edit.text_changed.connect(_show_picker.unbind(1))
 	_add_button.pressed.connect(
-		func() -> void: _act("add_friend", {"name": _filter_edit.text.strip_edges()})
+		func() -> void: _act("add_friend", {"name": _filter_edit.text.strip_edges()}, _add_button)
 	)
 
 
@@ -183,13 +185,19 @@ func _on_game_updated(_game_id: String) -> void:
 
 # Sends one request (add a friend, block, accept…), shows its error if
 # refused, and lists everything again. Returns whether it was accepted.
-func _act(type: String, fields: Dictionary) -> bool:
+# `button`, the one pressed, is disabled meanwhile: no sending twice.
+func _act(type: String, fields: Dictionary, button: Button = null) -> bool:
+	if button != null:
+		button.disabled = true
 	var reply := await client.request(type, fields)
 	if reply.has("error"):
 		_show_error(reply["error"])
 	else:
 		_show_status(_name_line())
 	await _refresh()
+	# A row's button is usually gone by now, its row rebuilt.
+	if is_instance_valid(button):
+		button.disabled = false
 	return not reply.has("error")
 
 
@@ -234,15 +242,21 @@ func _show_players() -> void:
 			_show_players()
 		)
 	_plus_button.visible = _invited.size() < OnlineClient.MAX_PLAYERS - 1
-	_ok_button.disabled = _invited.is_empty()
+	_ok_button.disabled = _invited.is_empty() or _creating
 
 
 # "OK": asks the server for the game. Accepted, back to the games, where
 # it waits for answers; refused, the page stays as it was, with why.
 func _create_game() -> void:
-	if await _act("create_game", {"players": _invited}):
+	_creating = true
+	_ok_button.disabled = true
+	var accepted := await _act("create_game", {"players": _invited})
+	_creating = false
+	if accepted:
 		_invited.clear()
 		_show_page(_games_page)
+	else:
+		_ok_button.disabled = _invited.is_empty()
 
 
 # "+": the picker, with an empty filter.
@@ -281,8 +295,8 @@ func _show_friends() -> void:
 	for friend in sorted_friends(_friends, ""):
 		var friend_name: String = friend["name"]
 		var row := _row(_friend_rows, _friend_line(friend))
-		_button(row, "Retirer", _act.bind("remove_friend", {"name": friend_name}))
-		_button(row, "Bloquer", _act.bind("block", {"name": friend_name}))
+		_action_button(row, "Retirer", "remove_friend", {"name": friend_name})
+		_action_button(row, "Bloquer", "block", {"name": friend_name})
 
 
 # "Bloqués :" and a row per name with "Débloquer"; nothing if none.
@@ -293,7 +307,7 @@ func _show_blocked(blocked: Array) -> void:
 		# space above, to set the lists apart.
 		_row(_blocked_rows, "Bloqués :").get_child(0).theme_type_variation = &"SectionLabel"
 	for blocked_name: String in blocked:
-		_button(_row(_blocked_rows, blocked_name), "Débloquer", _act.bind("unblock", {"name": blocked_name}))
+		_action_button(_row(_blocked_rows, blocked_name), "Débloquer", "unblock", {"name": blocked_name})
 
 
 # A row per game (see `describe_game`), invitations first: pressing a
@@ -309,8 +323,8 @@ func _show_games(games: Array) -> void:
 		var fields := {"game": game["game"]}
 		if game["status"] == "invited":
 			var row := _row(_game_rows, describe_game(game, me))
-			_button(row, "Accepter", _act.bind("accept_invitation", fields))
-			_button(row, "Refuser", _act.bind("decline_invitation", fields))
+			_action_button(row, "Accepter", "accept_invitation", fields)
+			_action_button(row, "Refuser", "decline_invitation", fields)
 			continue
 		var row := HBoxContainer.new()
 		_game_rows.add_child(row)
@@ -318,7 +332,7 @@ func _show_games(games: Array) -> void:
 		open_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		open_button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		if game["status"] == "waiting" and game["creator"] == me:
-			_button(row, "Commencer", _act.bind("start_game", fields))
+			_action_button(row, "Commencer", "start_game", fields)
 
 
 # Frees every child of `list` (its rows), at the end of this frame; taken
@@ -350,6 +364,14 @@ func _button(parent: Node, text: String, on_pressed: Callable) -> Button:
 	button.pressed.connect(on_pressed)
 	parent.add_child(button)
 	return button
+
+
+# A button that sends request `type` (see `_act`), which it is given to.
+func _action_button(parent: Node, text: String, type: String, fields: Dictionary) -> void:
+	var button := Button.new()
+	button.text = text
+	button.pressed.connect(_act.bind(type, fields, button))
+	parent.add_child(button)
 
 
 # `friends` (from `list_friends`) whose name contains `filter`, case
