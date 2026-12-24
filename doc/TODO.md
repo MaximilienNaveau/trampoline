@@ -40,8 +40,10 @@ merged. Rules decisions also go into `RULES.md`, visual ones into
       (tools/release.sh).
 
 ### 4. Checks on more devices
-- [ ] A 16:9 phone (the hand reserves 7 tiles a row; up to 10 fit there,
-      so a long hand wastes some height), a tablet, and landscape.
+- [x] A 16:9 phone, a tablet, and landscape: drawn at 1080x1920,
+      1600x2560, 2340x1080 and 2560x1600 (Xvfb, as `nix run
+      .#screenshots` does), nothing overlaps or is cut off. On its side
+      the hand's panel is mostly empty, which is fine.
 - [ ] Performance on an older phone (animations, the felt's grain).
 
 ### 5. Online play (doc/specs/2026-12-21-online-multiplayer-design.md)
@@ -66,9 +68,11 @@ merged. Rules decisions also go into `RULES.md`, visual ones into
       collectée" gets a word about the online name and friends list.
 
 ### 6. Later
-- [ ] Colour-blind players: the yellow and green faces differ mostly by
-      hue (the corner square helps). A pattern, or a lightness gap between
-      the two, would make them tell apart without colour.
+- [x] Colour-blind players: the yellow and green faces already differ by
+      lightness, not only hue: L* 90 against 70, and still 89/90 against
+      70 seen with protanopia or deuteranopia (Machado 2009's
+      simulation), a pale yellow against a darker khaki. Nothing to
+      change.
 - [ ] Maybe: a short animated intro (the tiles actually bouncing) before
       the box lid — the loading image itself can't move.
 - [x] Code: `scripts/main.gd` back under lint's default 1000 lines: the
