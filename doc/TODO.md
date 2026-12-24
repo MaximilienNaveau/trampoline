@@ -66,6 +66,14 @@ merged. Rules decisions also go into `RULES.md`, visual ones into
 - [x] The next release notes say that Android now asks for the Internet
       (for online play only), and the store description's "aucune donnée
       collectée" gets a word about the online name and friends list.
+- [x] "Jouer en ligne" turns orange on the start menu with how many games
+      wait on me (my turn, or an invitation), updated as the server
+      pushes changes.
+- [ ] "À toi de jouer" notifications while the app is closed: needs native
+      Android code (a Godot Android plugin, WorkManager every 15 min, the
+      Android 13 notification permission), so a Gradle build packaged in
+      Nix instead of the prebuilt template, and a server endpoint the
+      background check can ask. Its own design first.
 
 ### 6. Later
 - [x] Colour-blind players: the yellow and green faces already differ by
