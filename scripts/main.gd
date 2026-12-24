@@ -101,7 +101,7 @@ var _online_last_seen := {}
 # on all four sides (see main.tscn) so nothing sits flush against the
 # screen edge.
 # The start menu on the box lid (see start_card.gd).
-@onready var _start_card: Control = $BoxLid/Box/Hinge/Lid/CardArea/Card/Items
+@onready var _start_card: StartCard = $BoxLid/Box/Hinge/Lid/CardArea/Card/Items
 # Its "Jouer en ligne" menu (see `_online_client` above).
 @onready var _online_menu: OnlineMenu = $BoxLid/Box/Hinge/Lid/CardArea/Card/Items/Online
 # The board with the hand (or palette and clue list) beside or under it:
@@ -649,6 +649,29 @@ func _notification(what: int) -> void:
 	# Android sends this one when the app returns to the foreground.
 	elif what == NOTIFICATION_APPLICATION_RESUMED:
 		_refetch_online_game()
+	# And this one for its back button (or back gesture). Godot's own "quit
+	# on back" is turned off (`application/config/quit_on_go_back` in
+	# project.godot): `_go_back` decides.
+	elif what == NOTIFICATION_WM_GO_BACK_REQUEST:
+		_go_back()
+
+
+# Android's back closes what is on top, one step at a time: a dialog,
+# "Comment jouer"; during a game, it asks to quit it ("Quitter la partie",
+# hidden in the "☰" menu but `visible` all the same: its own flag), except
+# while the turn's points are counted (`_input_blocker`); on the start
+# card, the page shown (see StartCard.go_back). Only the start menu itself
+# quits the app.
+func _go_back() -> void:
+	if _new_game_confirm_dialog.visible:
+		_new_game_confirm_dialog.hide()
+	elif _how_to_play.visible:
+		_how_to_play.close()
+	elif _new_game_button.visible:
+		if not _input_blocker.visible:
+			_on_new_game_pressed()
+	elif not _start_card.go_back():
+		get_tree().quit()
 
 
 # Whether a crossword puzzle is the one currently active — always

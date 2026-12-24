@@ -80,7 +80,7 @@ var _creating := false
 
 
 func _ready() -> void:
-	_back_button.pressed.connect(_on_back)
+	_back_button.pressed.connect(go_back)
 	_ok_button.pressed.connect(_create_game)
 	_end_dialog.confirmed.connect(func() -> void: _act("end_game", {"game": _ending}))
 	$NameForm/NameButton.pressed.connect(_on_name_chosen)
@@ -135,11 +135,14 @@ func _notification(what: int) -> void:
 		_on_game_updated("")
 
 
-# "Retour"/"Annuler": the picker leads back to the new game, the other
-# pages to the games, and the games page (or no page: the name prompt,
-# an error) out of "Jouer en ligne".
-func _on_back() -> void:
-	if _picker_page.visible:
+# "Retour"/"Annuler", and Android's back (see StartCard.go_back): the
+# picker leads back to the new game, the other pages to the games, and
+# the games page (or no page: the name prompt, an error) out of "Jouer en
+# ligne". Back with the end-game question open just closes it.
+func go_back() -> void:
+	if _end_dialog.visible:
+		_end_dialog.hide()
+	elif _picker_page.visible:
 		_show_new_game()
 	elif _new_game_page.visible or _manage_page.visible:
 		_show_page(_games_page)
