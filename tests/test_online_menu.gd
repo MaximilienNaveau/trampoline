@@ -17,6 +17,7 @@ func _initialize() -> void:
 	_test_sorted_friends()
 	_test_describe_game()
 	_test_picker()
+	_test_waiting_on_me()
 	_check(OnlineMenu.error_text("unreachable") == "Connexion impossible.", "a known error code: its French sentence")
 	_check(OnlineMenu.error_text("new_code") == "new_code", "an unknown one: the code itself")
 
@@ -79,3 +80,15 @@ func _test_picker() -> void:
 	_check(not OnlineMenu.offers_add(friends, ""), "nothing typed: no Ajouter")
 	_check(not OnlineMenu.offers_add(friends, "LÉA"), "a friend's exact name, case ignored: no Ajouter")
 	_check(OnlineMenu.offers_add(friends, "Lé"), "a name no friend has exactly: Ajouter")
+
+
+func _test_waiting_on_me() -> void:
+	var games := [
+		{"status": "invited", "creator": "Max"},
+		{"status": "waiting", "invited": ["Léa"]},
+		{"status": "playing", "players": ["Zoé", "Max"], "current": 0.0},
+		{"status": "playing", "players": ["Zoé", "Max"], "current": 1.0},
+		{"status": "finished", "players": ["Zoé", "Max"], "current": 0.0},
+	]
+	_check(OnlineMenu.waiting_on_me(games, "Zoé") == 2, "an invitation and my turn wait on me, nothing else")
+	_check(OnlineMenu.waiting_on_me([], "Zoé") == 0, "no games: nothing")

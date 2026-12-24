@@ -514,6 +514,19 @@ static func offers_add(friends: Array, typed: String) -> bool:
 	)
 
 
+# How many of `games` (from `list_games`) wait on `me`: an invitation to
+# answer, or a game where it's my turn. "Jouer en ligne" shows it on the
+# start menu (see start_card.gd).
+static func waiting_on_me(games: Array, me: String) -> int:
+	var count := 0
+	for game: Dictionary in games:
+		# JSON numbers are floats: int() to index with "current".
+		var mine: bool = game["status"] == "playing" and game["players"][int(game["current"])] == me
+		if game["status"] == "invited" or mine:
+			count += 1
+	return count
+
+
 # A `list_games` entry in a line, as seen by `me`: "Invitation de Max",
 # "En attente de Léa, Zoé", "À toi de jouer · Max 12, Zoé 8", "Au tour de
 # Zoé · …" or "Terminée · … · supprimée dans 12 jours" (`now`: the time
