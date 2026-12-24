@@ -126,22 +126,28 @@ func _targets(deadline: float) -> Array:
 	if host.is_valid_ip_address():
 		return [[url, null]]
 	# Asked in the background (`IP`, Godot's DNS resolver), so the game
-	# keeps drawing meanwhile.
-	var query := IP.resolve_hostname_queue_item(host)
+	# keeps drawing meanwhile: IPv6 and IPv4 apart, because asked for "any",
+	# Android may leave the IPv6 addresses out.
+	var ipv6 := await _resolve(host, IP.TYPE_IPV6, deadline)
+	var ipv4 := await _resolve(host, IP.TYPE_IPV4, deadline)
+	var targets: Array = []
+	for address: String in ipv6 + ipv4:
+		var shown := "[%s]" % address if address.contains(":") else address
+		targets.append([scheme + shown + tail, TLSOptions.client(null, host)])
+	return targets if not targets.is_empty() else [[url, null]]
+
+
+# `host`'s addresses of one family (`type`: IP.TYPE_IPV6 or IP.TYPE_IPV4),
+# in DNS order; none if the lookup fails or `deadline` passes.
+func _resolve(host: String, type: IP.Type, deadline: float) -> Array:
+	var query := IP.resolve_hostname_queue_item(host, type)
 	while IP.get_resolve_item_status(query) == IP.RESOLVER_STATUS_WAITING and Time.get_ticks_msec() < deadline:
 		await get_tree().process_frame
 	var addresses: Array = []
 	if IP.get_resolve_item_status(query) == IP.RESOLVER_STATUS_DONE:
 		addresses = IP.get_resolve_item_addresses(query)
 	IP.erase_resolve_item(query)
-	# IPv6 addresses (they contain ":") first, each family in DNS order.
-	var ipv6 := addresses.filter(func(address: String) -> bool: return address.contains(":"))
-	var ipv4 := addresses.filter(func(address: String) -> bool: return not address.contains(":"))
-	var targets: Array = []
-	for address: String in ipv6 + ipv4:
-		var shown := "[%s]" % address if address.contains(":") else address
-		targets.append([scheme + shown + tail, TLSOptions.client(null, host)])
-	return targets if not targets.is_empty() else [[url, null]]
+	return addresses
 
 
 # Sends `{type, id, ...fields}` and returns the server's answer with the
