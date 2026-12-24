@@ -29,6 +29,7 @@ var _player_count := 0
 @onready var _start_menu: Control = $StartMenu
 @onready var _name_entry: Control = $NameEntry
 @onready var _resume_button: Button = $StartMenu/ResumeButton
+@onready var _online_button: Button = $StartMenu/OnlineButton
 # The list of games in progress, and the rows in it. The rows sit in a
 # ScrollContainer: a Godot node showing a fixed-height window onto its
 # child, scrolled by the wheel or by dragging a finger — so any number of
@@ -60,7 +61,7 @@ func _ready() -> void:
 	_resume_button.pressed.connect(_show_saved_games)
 	$StartMenu/HowToPlayButton.pressed.connect(how_to_play_chosen.emit)
 	$SavedGames/BackButton.pressed.connect(show_menu)
-	$StartMenu/OnlineButton.pressed.connect(show_online)
+	_online_button.pressed.connect(show_online)
 	_online.back.connect(show_menu)
 	$StartMenu/FreePlayButton.pressed.connect(free_play_chosen.emit.bind(-1))
 	# The 10 crossword buttons, each reporting its index in
@@ -86,6 +87,41 @@ func show_menu() -> void:
 	for i in range(CrosswordPuzzles.PUZZLES.size()):
 		var button: Button = get_node("StartMenu/CrosswordGrid/CrosswordPuzzle%dButton" % (i + 1))
 		button.theme_type_variation = &"DoneButton" if solved.has(i) else &""
+	_show_waiting_games()
+
+
+# "Jouer en ligne" turns orange and counts the online games waiting on me
+# (my turn, or an invitation: see OnlineMenu.waiting_on_me) — only for a
+# player who has a name on the server, so nobody else goes online for it.
+# Asked again whenever the start menu shows, the server says a game
+# changed (see `_on_game_updated`) or the app comes back to the front.
+func _show_waiting_games() -> void:
+	var client := _online.client
+	if client == null or client.saved_name() == "":
+		return
+	if not client.game_updated.is_connected(_on_game_updated):
+		client.game_updated.connect(_on_game_updated)
+	var count := 0
+	# Unreachable or refused: shown as nothing waiting.
+	if await client.connect_as() == "":
+		var listed := await client.request("list_games")
+		count = OnlineMenu.waiting_on_me(listed.get("games", []), client.saved_name())
+	_online_button.text = "Jouer en ligne" if count == 0 else "Jouer en ligne · à toi (%d)" % count
+	_online_button.theme_type_variation = &"PrimaryButton" if count > 0 else &""
+
+
+# The server pushed a change to one of my games: counted again, if the
+# start menu is what's showing.
+func _on_game_updated(_game_id: String) -> void:
+	if _start_menu.visible:
+		_show_waiting_games()
+
+
+# Godot calls `_notification` with engine events; APPLICATION_RESUMED is
+# the app coming back to the front (Android), when a game may have moved.
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_RESUMED and _start_menu.visible:
+		_show_waiting_games()
 
 
 # Android's back (see main.gd's `_go_back`): one step back towards the

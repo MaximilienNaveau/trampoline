@@ -12,12 +12,12 @@ merged. Rules decisions also go into `RULES.md`, visual ones into
 ## To do
 
 ### 1. Sound
-Needs research first: open-source (free-licence) sound effects and music,
-each source and licence noted in an assets README.
-- [ ] Sound effects: pick up a tile, drop it (wooden "tok"), flip it
-      (card "flick"), a word scored, a turn refused.
-- [ ] Background music, quiet, looping.
-- [ ] On/off switches for both in the ☰ menu, remembered between runs.
+- [x] Sound effects: pick up a tile, drop it (wooden "tok"), flip it
+      (card "flick"), a word scored, a turn refused (assets/audio/sfx,
+      made by tools/audio).
+- [x] Background music, quiet, looping: a tune per mode.
+- [x] Volumes and mutes in the speaker menu, remembered between runs
+      (audio_settings.gd).
 
 ### 2. Free play and crosswords
 - [x] The start card's green buttons (player count, "Jeu libre", the
@@ -27,17 +27,23 @@ each source and licence noted in an assets README.
       green).
 
 ### 3. Publishing on the Play Store
-- [ ] A release signing key, kept out of the repo (GitHub secrets).
+- [ ] A Play upload key, kept out of the repo (GitHub secrets).
 - [x] F-Droid: each `v*` release re-signs the APK with the key of the
       Unity builds (the `ANDROID_KEY*` secrets), checks it's the signer
       F-Droid knows, and triggers the magamajo repo, which publishes it.
-- [ ] The store listing: description, screenshots, the icon at 512 px,
-      a privacy note (the game collects nothing).
-- [ ] The version number and code, bumped with each release.
+- [x] The store listing: description, screenshots, the icon at 512 px
+      (fastlane/metadata, which F-Droid shows too).
+- [ ] A privacy policy page, which the Play Store asks for now that the
+      game uses the Internet: the server keeps only the name, the friends
+      and the games.
+- [x] The version number and code, bumped with each release
+      (tools/release.sh).
 
 ### 4. Checks on more devices
-- [ ] A 16:9 phone (the hand reserves 7 tiles a row; up to 10 fit there,
-      so a long hand wastes some height), a tablet, and landscape.
+- [x] A 16:9 phone, a tablet, and landscape: drawn at 1080x1920,
+      1600x2560, 2340x1080 and 2560x1600 (Xvfb, as `nix run
+      .#screenshots` does), nothing overlaps or is cut off. On its side
+      the hand's panel is mostly empty, which is fine.
 - [ ] Performance on an older phone (animations, the felt's grain).
 
 ### 5. Online play (doc/specs/2026-12-21-online-multiplayer-design.md)
@@ -60,18 +66,27 @@ each source and licence noted in an assets README.
 - [x] The next release notes say that Android now asks for the Internet
       (for online play only), and the store description's "aucune donnée
       collectée" gets a word about the online name and friends list.
+- [x] "Jouer en ligne" turns orange on the start menu with how many games
+      wait on me (my turn, or an invitation), updated as the server
+      pushes changes.
+- [ ] "À toi de jouer" notifications while the app is closed: needs native
+      Android code (a Godot Android plugin, WorkManager every 15 min, the
+      Android 13 notification permission), so a Gradle build packaged in
+      Nix instead of the prebuilt template, and a server endpoint the
+      background check can ask. Its own design first.
 
 ### 6. Later
-- [ ] Colour-blind players: the yellow and green faces differ mostly by
-      hue (the corner square helps). A pattern, or a lightness gap between
-      the two, would make them tell apart without colour.
+- [x] Colour-blind players: the yellow and green faces already differ by
+      lightness, not only hue: L* 90 against 70, and still 89/90 against
+      70 seen with protanopia or deuteranopia (Machado 2009's
+      simulation), a pale yellow against a darker khaki. Nothing to
+      change.
 - [ ] Maybe: a short animated intro (the tiles actually bouncing) before
       the box lid — the loading image itself can't move.
-- [ ] Code: `scripts/main.gd` is at ~1130 lines, over lint's default
-      1000 (`gdlintrc` allows 1200 for now; the online game's logic is
-      already out, in `scripts/online_play.gd`). Next to move out: the
-      end-turn message and the turn timer (as the start card was, see
-      `scripts/start_card.gd`), then back to the default limit.
+- [x] Code: `scripts/main.gd` back under lint's default 1000 lines: the
+      online game (online_play.gd), the turn countdown
+      (turn_timer_label.gd) and the message banner (end_turn_banner.gd)
+      moved out.
 
 ## Done
 
