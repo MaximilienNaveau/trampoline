@@ -51,7 +51,11 @@ func _initialize() -> void:
 		DirAccess.remove_absolute(path)
 	for file in DirAccess.get_files_at(_DIR):
 		DirAccess.remove_absolute(_DIR.path_join(file))
-	DirAccess.remove_absolute(_DIR.path_join("games"))
+	# Left behind, they would pile up to the unfinished-games limit.
+	var games := _DIR.path_join("games")
+	for file in DirAccess.get_files_at(games):
+		DirAccess.remove_absolute(games.path_join(file))
+	DirAccess.remove_absolute(games)
 	DirAccess.remove_absolute(_DIR)
 	if _failures == 0:
 		print("\nAll checks passed.")
