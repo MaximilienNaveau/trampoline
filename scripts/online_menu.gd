@@ -19,7 +19,7 @@ const _ERRORS := {
 	"bad_name": "Nom invalide : 2 à 20 lettres, chiffres, espaces ou tirets.",
 	"name_taken": "Ce nom est déjà pris.",
 	"update_required": "Mets le jeu à jour pour jouer en ligne.",
-	"unreachable": "Connexion impossible",
+	"unreachable": "Connexion impossible.",
 	"not_friend": "Un des joueurs ne peut plus être invité.",
 	"too_many_games": "Trop de parties en cours.",
 	"too_many_invites": "Trop d'invitations aujourd'hui.",
@@ -34,7 +34,7 @@ const _ERRORS := {
 	"revoked": "Ce compte a été désactivé.",
 	"too_many_accounts": "Trop de nouveaux joueurs aujourd'hui, réessaie demain.",
 	"bad_request": "Demande refusée par le serveur.",
-	"not_hello": "Connexion impossible",
+	"not_hello": "Connexion impossible.",
 }
 
 # Set by main.gd before `open` is called.
@@ -170,7 +170,13 @@ func _show_status(text: String) -> void:
 # code `error` means, or the code itself if unknown.
 func _show_error(error: String) -> void:
 	_status.theme_type_variation = &"ErrorLabel"
-	_status.text = _ERRORS.get(error, error)
+	_status.text = error_text(error)
+
+
+# What the player reads for the server code `code`, or the code itself if
+# unknown. Static: main.gd uses it too, for errors met during a game.
+static func error_text(code: String) -> String:
+	return _ERRORS.get(code, code)
 
 
 func _name_line() -> String:

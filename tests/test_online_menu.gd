@@ -17,6 +17,8 @@ func _initialize() -> void:
 	_test_sorted_friends()
 	_test_describe_game()
 	_test_picker()
+	_check(OnlineMenu.error_text("unreachable") == "Connexion impossible.", "a known error code: its French sentence")
+	_check(OnlineMenu.error_text("new_code") == "new_code", "an unknown one: the code itself")
 
 	if _failures == 0:
 		print("\nAll checks passed.")

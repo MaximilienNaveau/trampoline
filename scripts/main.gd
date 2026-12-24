@@ -499,8 +499,8 @@ func _open_online_game(game_id: String) -> void:
 		return
 	if shown == "":
 		_online_menu.show_loaded(view.get("error", ""))
-	elif view.get("error") == "unreachable":
-		_set_end_turn_message("Connexion impossible")
+	elif view.has("error"):
+		_set_end_turn_message(OnlineMenu.error_text(view["error"]))
 	if not view.has("error"):
 		_show_online_view(game_id, view)
 
@@ -794,10 +794,12 @@ func _on_end_turn_pressed() -> void:
 		view = await _online_client.request("submit_turn", fields)
 		if view.has("error"):
 			_input_blocker.visible = false
+			# "not_your_turn": an earlier send of this turn probably counted
+			# (its answer was lost), so no refusal to show, just the game.
+			if view["error"] != "not_your_turn":
+				_set_end_turn_message(OnlineMenu.error_text(view["error"]))
 			if view["error"] == "unreachable":
-				_set_end_turn_message("Connexion impossible")
 				return
-			_set_end_turn_message("Tour refusé par le serveur.")
 			# Shows the game as the server has it (maybe finished meanwhile).
 			_open_online_game(_online_game)
 			return
