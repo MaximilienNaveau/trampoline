@@ -25,13 +25,19 @@ signal tile_reordered(tile: Tile, before: Tile)
 
 # Accepts drops that came from a BoardCell (see board_cell.gd's
 # `_get_drag_data`, the only source that adds "from_row" to the dragged
-# data), or from the discard tray (see tile_panel.gd, which adds
+# data, or "cells" for the board's selection dragged together), or from
+# the discard tray (see tile_panel.gd, which adds
 # "from_tray"), or from this row itself (its drag carries nothing but the
 # tile, see tile_panel.gd), to move it.
 func _can_drop_data(_at_position: Vector2, data: Variant) -> bool:
 	return (
 		data is Dictionary
-		and (data.has("from_row") or data.has("from_tray") or data.keys() == ["tile"])
+		and (
+			data.has("from_row")
+			or data.has("cells")
+			or data.has("from_tray")
+			or data.keys() == ["tile"]
+		)
 	)
 
 
@@ -40,6 +46,11 @@ func _drop_data(at_position: Vector2, data: Variant) -> void:
 		tile_unmarked.emit(data["tile"])
 	elif data.has("from_row"):
 		tile_returned.emit(data["from_row"], data["from_col"])
+	elif data.has("cells"):
+		# Each selected tile comes back, as if dragged here one by one
+		# (`cells` holds (col, row) pairs: x is the column).
+		for cell: Vector2i in data["cells"]:
+			tile_returned.emit(cell.y, cell.x)
 	else:
 		tile_reordered.emit(data["tile"], _tile_after(at_position))
 

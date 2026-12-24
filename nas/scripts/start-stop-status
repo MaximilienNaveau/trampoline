@@ -1,0 +1,39 @@
+#!/bin/sh
+# Starts, stops and reports the online server for DSM's Package Center.
+# DSM runs it as the package's own user, with SYNOPKG_PKGDEST (the
+# program) and SYNOPKG_PKGVAR (its data) set.
+BIN="$SYNOPKG_PKGDEST/bin/trampoline-server"
+LOG="$SYNOPKG_PKGVAR/server.log"
+PID="$SYNOPKG_PKGVAR/server.pid"
+# The port DSM's reverse proxy passes the connections to (TCP, on
+# 127.0.0.1 only: the server listens nowhere else).
+PORT=47300
+
+running() {
+    [ -f "$PID" ] && kill -0 "$(cat "$PID")" 2>/dev/null
+}
+
+case "$1" in
+    start)
+        running && exit 0
+        # Keep the log small: the previous run's log becomes server.log.old.
+        [ -f "$LOG" ] && mv -f "$LOG" "$LOG.old"
+        # Godot keeps its own files (its logs) under $HOME: the package's
+        # data folder, the only one it may write to.
+        HOME="$SYNOPKG_PKGVAR" "$BIN" --headless -- serve --port "$PORT" \
+            --data "$SYNOPKG_PKGVAR/server" >> "$LOG" 2>&1 &
+        echo $! > "$PID"
+        ;;
+    stop)
+        running && kill "$(cat "$PID")"
+        rm -f "$PID"
+        ;;
+    status)
+        running || exit 3
+        ;;
+    log)
+        # Package Center shows this file as the package's log.
+        echo "$LOG"
+        ;;
+esac
+exit 0

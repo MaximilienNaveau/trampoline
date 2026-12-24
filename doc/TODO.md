@@ -21,9 +21,8 @@ each source and licence noted in an assets README.
 
 ### 2. Free play and crosswords
 - [x] The start card's green buttons (player count, "Jeu libre", the
-      crosswords) always start afresh; the orange "Reprendre la partie"
-      picks up whatever was played last, and says what ("Jeu libre",
-      "Mots croisés n° 3", or the players and their scores).
+      crosswords) always start a new game; the orange "Reprendre une
+      partie" lists the games in progress (see "Several games" below).
 - [x] Solved crosswords are marked on the start card (cream, framed in
       green).
 
@@ -41,7 +40,28 @@ each source and licence noted in an assets README.
       so a long hand wastes some height), a tablet, and landscape.
 - [ ] Performance on an older phone (animations, the felt's grain).
 
-### 5. Later
+### 5. Online play (doc/specs/2026-12-21-online-multiplayer-design.md)
+- [x] The server: accounts by chosen name, friends and who's online,
+      invitations, games kept between turns, every turn replayed and
+      checked, each player seeing only their own hand (doc/SERVER.md).
+- [x] The Synology package (`.spk`) for the DS418: `nix build
+      .#server-spk`, carrying its own glibc (nas/README.md). Installed
+      and running on the NAS.
+- [x] The network: `wss://arbre-mojo.synology.me:20301`, through DSM's
+      reverse proxy (the Let's Encrypt certificate) to the server; the
+      Bbox's IPv6 firewall and IPv4 forwarding, DSM's firewall. Reached
+      from a phone on 4G.
+- [x] Online play in the game: "Jouer en ligne" on the start card, a name
+      chosen once, friends (add by exact name, filter, remove, block and
+      unblock), invitations, the online games listed there (never in
+      "Reprendre une partie"), playing a turn and sending it, the others'
+      turns arriving while the game is open. Android has the INTERNET
+      permission.
+- [ ] The next release notes say that Android now asks for the Internet
+      (for online play only), and the store description's "aucune donnée
+      collectée" gets a word about the online name and friends list.
+
+### 6. Later
 - [ ] Colour-blind players: the yellow and green faces differ mostly by
       hue (the corner square helps). A pattern, or a lightness gap between
       the two, would make them tell apart without colour.
@@ -101,12 +121,12 @@ hand, then a shared win.
 - [x] Automatic save at the start of every turn (names included), and a
       "Reprendre la partie" button on the start card; the file dialogs are
       gone.
-- [x] Saving by hand: "Sauvegarder la partie" in the ☰ menu keeps a copy
-      of the game; "Charger une partie" on the start card lists them (up
-      to 8, newest first, with "×" to delete) — to put a solo game aside
-      for a game with friends.
-- [x] Free play and each crossword save on every change, each to its own
-      file, and pick up where they were left when chosen again.
+- [x] Several games: every game started (turn-based, free play,
+      crossword) has its own save; "Reprendre une partie" lists them all
+      (scrolling, played last first, with a bin to delete each). Manual saving and
+      "Charger une partie" are gone; saves from 4.1 join the list
+      (doc/specs/2026-12-23-game-list-design.md).
+- [x] Free play and each crossword save on every change.
 - [x] The dictionary loads in ~50 ms instead of ~3 s: the word list ships
       pre-normalized and sorted (`data/dictionaries/fr-words.txt`, rebuilt
       by `tools/build_word_list.gd`, checked up to date by the tests).
