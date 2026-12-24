@@ -135,17 +135,21 @@ func _status(server: GameServer, client: Dictionary, game: String) -> String:
 	return ""
 
 
-# Puts tiles whose yellow face spells `word` into player 0's hand.
+# Puts tiles whose yellow face spells `word` into player 0's hand (from
+# any hand: all 3 M's are in player 0's about once in 1000 deals).
 func _word_in_hand(a_session: GameSession, word: String) -> Array[int]:
 	var indexes: Array[int] = []
+	var places := [a_session.bag.undrawn_tiles(), a_session.bag.hand(1), a_session.bag.hand(0)]
 	for letter in word:
 		var found := false
-		for place in [a_session.bag.undrawn_tiles(), a_session.bag.hand(1)]:
+		for place in places:
 			for tile in place:
-				if not found and tile.front_letter() == letter and tile.is_showing_front():
+				var index: int = a_session.pool.tiles.find(tile)
+				var fits: bool = tile.front_letter() == letter and tile.is_showing_front()
+				if not found and fits and index not in indexes:
 					place.erase(tile)
 					a_session.bag.hand(0).append(tile)
-					indexes.append(a_session.pool.tiles.find(tile))
+					indexes.append(index)
 					found = true
 	return indexes
 
