@@ -348,9 +348,11 @@ func _show_games(games: Array) -> void:
 	for game: Dictionary in invitations + others + finished:
 		var fields := {"game": game["game"]}
 		if game["status"] == "invited":
-			var row := _row(_game_rows, describe_game(game, me))
-			_action_button(row, "Accepter", "accept_invitation", fields)
-			_action_button(row, "Refuser", "decline_invitation", fields)
+			var answers := HBoxContainer.new()
+			answers.alignment = BoxContainer.ALIGNMENT_CENTER
+			_box(_game_rows, describe_game(game, me)).add_child(answers)
+			_action_button(answers, "Accepter", "accept_invitation", fields)
+			_action_button(answers, "Refuser", "decline_invitation", fields)
 			continue
 		# A finished game is only its final scores and when the server
 		# deletes it, greyed out (`modulate` tints a node and its children;
@@ -360,9 +362,11 @@ func _show_games(games: Array) -> void:
 			continue
 		var row: HBoxContainer
 		if game["status"] == "waiting":
-			row = _row(_game_rows, describe_game(game, me))
+			var lines := _box(_game_rows, describe_game(game, me))
+			row = lines.get_parent().get_parent()
 			if game["creator"] == me:
-				_action_button(row, "Commencer", "start_game", fields)
+				var start := _action_button(lines, "Commencer", "start_game", fields)
+				start.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		else:
 			row = HBoxContainer.new()
 			_game_rows.add_child(row)
@@ -374,6 +378,26 @@ func _show_games(games: Array) -> void:
 		bin.icon = _BIN_ICON
 		# What a screen reader says for this icon-only button.
 		bin.accessibility_name = "Arrêter cette partie"
+		# Centred beside a taller box rather than stretched along it.
+		bin.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+
+
+# A new row at the end of `list` holding one outlined box (`RowBox`,
+# assets/theme.tres: a PanelContainer draws its style behind its one child,
+# sized to fit it) with `text` centred in ink. Returns the box's column, for
+# the buttons that go under the text.
+func _box(list: Node, text: String) -> VBoxContainer:
+	var row := HBoxContainer.new()
+	list.add_child(row)
+	var box := PanelContainer.new()
+	box.theme_type_variation = &"RowBox"
+	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(box)
+	var lines := VBoxContainer.new()
+	box.add_child(lines)
+	var label := _row(lines, text).get_child(0) as Label
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	return lines
 
 
 # The bin on game `game_id`'s row: asks before ending it for everyone.
@@ -414,11 +438,12 @@ func _button(parent: Node, text: String, on_pressed: Callable) -> Button:
 
 
 # A button that sends request `type` (see `_act`), which it is given to.
-func _action_button(parent: Node, text: String, type: String, fields: Dictionary) -> void:
+func _action_button(parent: Node, text: String, type: String, fields: Dictionary) -> Button:
 	var button := Button.new()
 	button.text = text
 	button.pressed.connect(_act.bind(type, fields, button))
 	parent.add_child(button)
+	return button
 
 
 # `friends` (from `list_friends`) whose name contains `filter`, case
