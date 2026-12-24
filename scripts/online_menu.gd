@@ -317,9 +317,9 @@ func _show_blocked(blocked: Array) -> void:
 
 
 # A row per game (see `describe_game`), invitations first: pressing a
-# row opens the game; an invitation can be accepted or declined instead,
-# and the creator of a game still waiting for answers can start it with
-# those who accepted.
+# row opens the game. An invitation is accepted or declined instead; a
+# game still waiting for answers has no board to open, and its creator can
+# start it with those who accepted.
 func _show_games(games: Array) -> void:
 	_clear(_game_rows)
 	var me := client.saved_name()
@@ -332,13 +332,16 @@ func _show_games(games: Array) -> void:
 			_action_button(row, "Accepter", "accept_invitation", fields)
 			_action_button(row, "Refuser", "decline_invitation", fields)
 			continue
+		if game["status"] == "waiting":
+			var row := _row(_game_rows, describe_game(game, me))
+			if game["creator"] == me:
+				_action_button(row, "Commencer", "start_game", fields)
+			continue
 		var row := HBoxContainer.new()
 		_game_rows.add_child(row)
 		var open_button := _button(row, describe_game(game, me), game_opened.emit.bind(game["game"]))
 		open_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		open_button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		if game["status"] == "waiting" and game["creator"] == me:
-			_action_button(row, "Commencer", "start_game", fields)
 
 
 # Frees every child of `list` (its rows), at the end of this frame; taken
