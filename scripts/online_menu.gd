@@ -47,6 +47,8 @@ var client: OnlineClient
 var _friends: Array = []
 # The names picked for the new game so far (page "Nouvelle partie").
 var _invited: Array = []
+# The game the bin asked about, ended if the dialog is confirmed.
+var _ending := ""
 # True while the new game is being asked for: "OK" stays disabled.
 var _creating := false
 
@@ -75,8 +77,6 @@ var _creating := false
 # ConfirmationDialog is a small popup window with OK and Cancel buttons; it
 # isn't laid out by the VBoxContainer it sits in.
 @onready var _end_dialog: ConfirmationDialog = $EndGameDialog
-# The game the bin asked about, ended if the dialog is confirmed.
-var _ending := ""
 
 
 func _ready() -> void:
@@ -262,9 +262,12 @@ func _show_players() -> void:
 	_clear(_player_rows)
 	_row(_player_rows, client.saved_name() + " (toi)")
 	for invited: String in _invited:
-		_button(_row(_player_rows, invited), "−", func() -> void:
-			_invited.erase(invited)
-			_show_players()
+		_button(
+			_row(_player_rows, invited),
+			"−",
+			func() -> void:
+				_invited.erase(invited)
+				_show_players()
 		)
 	_plus_button.visible = _invited.size() < OnlineClient.MAX_PLAYERS - 1
 	_ok_button.disabled = _invited.is_empty() or _creating
@@ -298,9 +301,12 @@ func _show_picker() -> void:
 	_clear(_pick_rows)
 	for friend in pickable_friends(_friends, _invited, _filter_edit.text):
 		var friend_name: String = friend["name"]
-		var pick := _button(_pick_rows, _friend_line(friend), func() -> void:
-			_invited.append(friend_name)
-			_show_new_game()
+		var pick := _button(
+			_pick_rows,
+			_friend_line(friend),
+			func() -> void:
+				_invited.append(friend_name)
+				_show_new_game()
 		)
 		pick.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	var typed := _filter_edit.text.strip_edges()
@@ -332,7 +338,9 @@ func _show_blocked(blocked: Array) -> void:
 		# space above, to set the lists apart.
 		_row(_blocked_rows, "Bloqués :").get_child(0).theme_type_variation = &"SectionLabel"
 	for blocked_name: String in blocked:
-		_action_button(_row(_blocked_rows, blocked_name), "Débloquer", "unblock", {"name": blocked_name})
+		_action_button(
+			_row(_blocked_rows, blocked_name), "Débloquer", "unblock", {"name": blocked_name}
+		)
 
 
 # A row per game (see `describe_game`), invitations first, finished last: pressing a
@@ -342,9 +350,15 @@ func _show_blocked(blocked: Array) -> void:
 func _show_games(games: Array) -> void:
 	_clear(_game_rows)
 	var me := client.saved_name()
-	var invitations := games.filter(func(game: Dictionary) -> bool: return game["status"] == "invited")
-	var finished := games.filter(func(game: Dictionary) -> bool: return game["status"] == "finished")
-	var others := games.filter(func(game: Dictionary) -> bool: return not game["status"] in ["invited", "finished"])
+	var invitations := games.filter(
+		func(game: Dictionary) -> bool: return game["status"] == "invited"
+	)
+	var finished := games.filter(
+		func(game: Dictionary) -> bool: return game["status"] == "finished"
+	)
+	var others := games.filter(
+		func(game: Dictionary) -> bool: return not game["status"] in ["invited", "finished"]
+	)
 	for game: Dictionary in invitations + others + finished:
 		var fields := {"game": game["game"]}
 		if game["status"] == "invited":
@@ -370,7 +384,9 @@ func _show_games(games: Array) -> void:
 		else:
 			row = HBoxContainer.new()
 			_game_rows.add_child(row)
-			var open_button := _button(row, describe_game(game, me), game_opened.emit.bind(game["game"]))
+			var open_button := _button(
+				row, describe_game(game, me), game_opened.emit.bind(game["game"])
+			)
 			open_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			open_button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		# The bin: any player may end a game for everyone, once confirmed.
@@ -457,12 +473,13 @@ static func sorted_friends(friends: Array, filter: String) -> Array:
 	)
 	# `sort_custom` sorts in place with a "comes before" function (like
 	# C++'s std::sort comparator).
-	kept.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
-		if a["online"] != b["online"]:
-			return a["online"]
-		if a["mutual"] != b["mutual"]:
-			return a["mutual"]
-		return a["name"].naturalnocasecmp_to(b["name"]) < 0
+	kept.sort_custom(
+		func(a: Dictionary, b: Dictionary) -> bool:
+			if a["online"] != b["online"]:
+				return a["online"]
+			if a["mutual"] != b["mutual"]:
+				return a["mutual"]
+			return a["name"].naturalnocasecmp_to(b["name"]) < 0
 	)
 	return kept
 
@@ -478,8 +495,11 @@ static func pickable_friends(friends: Array, invited: Array, filter: String) -> 
 # Whether the picker offers "Ajouter « typed »": something is typed and no
 # friend has exactly that name (case ignored, as the server's names are).
 static func offers_add(friends: Array, typed: String) -> bool:
-	return typed != "" and not friends.any(
-		func(friend: Dictionary) -> bool: return friend["name"].nocasecmp_to(typed) == 0
+	return (
+		typed != ""
+		and not friends.any(
+			func(friend: Dictionary) -> bool: return friend["name"].nocasecmp_to(typed) == 0
+		)
 	)
 
 
@@ -487,7 +507,9 @@ static func offers_add(friends: Array, typed: String) -> bool:
 # "En attente de Léa, Zoé", "À toi de jouer · Max 12, Zoé 8", "Au tour de
 # Zoé · …" or "Terminée · … · supprimée dans 12 jours" (`now`: the time
 # in seconds since 1970, a parameter so tests can fix it).
-static func describe_game(game: Dictionary, me: String, now: float = Time.get_unix_time_from_system()) -> String:
+static func describe_game(
+	game: Dictionary, me: String, now: float = Time.get_unix_time_from_system()
+) -> String:
 	if game["status"] == "invited":
 		return "Invitation de " + game["creator"]
 	if game["status"] == "waiting":
@@ -500,9 +522,10 @@ static func describe_game(game: Dictionary, me: String, now: float = Time.get_un
 	if game["status"] == "finished":
 		# Nothing changes a game once it has ended, so `updated_at` is when;
 		# the days left are rounded up (`ceili`), so never "dans 0 jours".
-		var days := maxi(1, ceili((game["updated_at"] + OnlineClient.KEEP_FINISHED_SECONDS - now) / 86400.0))
+		var days := maxi(
+			1, ceili((game["updated_at"] + OnlineClient.KEEP_FINISHED_SECONDS - now) / 86400.0)
+		)
 		return "Terminée · %s · supprimée dans %d jour%s" % [line, days, "s" if days > 1 else ""]
 	# JSON numbers are floats: int() to index with it.
 	var current: String = players[int(game["current"])]
 	return ("À toi de jouer · " if current == me else "Au tour de %s · " % current) + line
-

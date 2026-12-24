@@ -207,7 +207,9 @@ static func from_data(data: Variant, dictionary: FrenchDictionary = null) -> Gam
 	# `Variant` is GDScript's "any type", like Python's untyped values.
 	if not data is Dictionary:
 		return null
-	for key in ["number_of_players", "tile_states", "board", "undrawn", "hands", "turns", "scoring"]:
+	for key in [
+		"number_of_players", "tile_states", "board", "undrawn", "hands", "turns", "scoring"
+	]:
 		if not data.has(key):
 			return null
 
@@ -261,9 +263,7 @@ static func from_data(data: Variant, dictionary: FrenchDictionary = null) -> Gam
 # FreePlaySession.available_tiles), so this is a smaller version of
 # `save` above: just tile flip-state and the board (the score is read off
 # the board). Returns false if the file couldn't be opened for writing.
-static func save_free_play(
-	session: FreePlaySession, puzzle_index: int, path: String
-) -> bool:
+static func save_free_play(session: FreePlaySession, puzzle_index: int, path: String) -> bool:
 	var tile_index := _build_tile_index(session.pool)
 	var tile_states := []
 	for tile in session.pool.tiles:

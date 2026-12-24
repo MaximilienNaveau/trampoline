@@ -22,6 +22,9 @@
 class_name TurnActions
 extends RefCounted
 
+# What `_pair` returns for something that isn't a valid pair.
+const _BAD := Vector2i(-1000, -1000)
+
 
 # Replays `actions` on `session`, in order, as the current player.
 # Returns false at the first action that is malformed or that GameSession
@@ -93,10 +96,6 @@ static func _apply_one(session: GameSession, action: Dictionary) -> bool:
 			session.reset_turn()
 			return true
 	return false
-
-
-# What `_pair` returns for something that isn't a valid pair.
-const _BAD := Vector2i(-1000, -1000)
 
 
 # Whether `value` is a whole number. JSON gives every number as a float,

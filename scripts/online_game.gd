@@ -39,7 +39,14 @@ static func session_from_view(view: Dictionary, dictionary: FrenchDictionary) ->
 	var board = game.get("board")
 	var states = game.get("tile_states")
 	var me = view.get("me")
-	if not (counts is Array and _is_number(bag_count) and hands is Dictionary and board is Array and states is Array and _is_number(me)):
+	if not (
+		counts is Array
+		and _is_number(bag_count)
+		and hands is Dictionary
+		and board is Array
+		and states is Array
+		and _is_number(me)
+	):
 		return null
 	var pool_size := TilePool.new().tiles.size()
 	var my_hand = hands.get(str(int(me)))

@@ -4,6 +4,14 @@
 class_name OnlineClient
 extends Node
 
+# Pushed by the server, without being asked: a game of mine changed.
+# A signal is Godot's observer pattern: `game_updated.emit(x)` calls every
+# function connected with `game_updated.connect(f)` (like a Python callback list).
+signal game_updated(game_id: String)
+# A connection the server had welcomed (hello accepted) was lost. One that
+# never got that far says nothing, so a failed reconnect can't repeat it.
+signal disconnected
+
 const URL := "wss://arbre-mojo.synology.me:20301"
 # Must equal GameServer.PROTOCOL, or the server answers "update_required".
 const PROTOCOL := 1
@@ -18,14 +26,6 @@ const SETTINGS_PATH := "user://online.json"
 # How long each of the server's addresses gets before the next is tried
 # (see `_open`).
 const ATTEMPT_SECONDS := 3.0
-
-# Pushed by the server, without being asked: a game of mine changed.
-# A signal is Godot's observer pattern: `game_updated.emit(x)` calls every
-# function connected with `game_updated.connect(f)` (like a Python callback list).
-signal game_updated(game_id: String)
-# A connection the server had welcomed (hello accepted) was lost. One that
-# never got that far says nothing, so a failed reconnect can't repeat it.
-signal disconnected
 
 # Variables rather than constants so tests can point them elsewhere.
 var url := URL
@@ -101,9 +101,16 @@ func _open() -> void:
 		_socket.heartbeat_interval = 20.0
 		_socket.connect_to_url(targets[i][0], targets[i][1])
 		# The last address gets whatever time is left.
-		var give_up := deadline if i == targets.size() - 1 else minf(deadline, Time.get_ticks_msec() + ATTEMPT_SECONDS * 1000.0)
+		var give_up := (
+			deadline
+			if i == targets.size() - 1
+			else minf(deadline, Time.get_ticks_msec() + ATTEMPT_SECONDS * 1000.0)
+		)
 		# `_process` (below) polls the socket each frame; here we just wait.
-		while _socket.get_ready_state() == WebSocketPeer.STATE_CONNECTING and Time.get_ticks_msec() < give_up:
+		while (
+			_socket.get_ready_state() == WebSocketPeer.STATE_CONNECTING
+			and Time.get_ticks_msec() < give_up
+		):
 			await get_tree().process_frame
 		if is_online():
 			break
@@ -141,7 +148,10 @@ func _targets(deadline: float) -> Array:
 # in DNS order; none if the lookup fails or `deadline` passes.
 func _resolve(host: String, type: IP.Type, deadline: float) -> Array:
 	var query := IP.resolve_hostname_queue_item(host, type)
-	while IP.get_resolve_item_status(query) == IP.RESOLVER_STATUS_WAITING and Time.get_ticks_msec() < deadline:
+	while (
+		IP.get_resolve_item_status(query) == IP.RESOLVER_STATUS_WAITING
+		and Time.get_ticks_msec() < deadline
+	):
 		await get_tree().process_frame
 	var addresses: Array = []
 	if IP.get_resolve_item_status(query) == IP.RESOLVER_STATUS_DONE:
@@ -193,7 +203,10 @@ func _process(_delta: float) -> void:
 	while _socket.get_available_packet_count() > 0:
 		var json := JSON.new()
 		# Not `JSON.parse_string`: that logs an error on bad input.
-		if json.parse(_socket.get_packet().get_string_from_utf8()) != OK or not json.data is Dictionary:
+		if (
+			json.parse(_socket.get_packet().get_string_from_utf8()) != OK
+			or not json.data is Dictionary
+		):
 			continue
 		var message: Dictionary = json.data
 		if message.has("id"):

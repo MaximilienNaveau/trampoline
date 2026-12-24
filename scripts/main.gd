@@ -66,26 +66,8 @@ var _dictionary_thread := Thread.new()
 # OptionsPanel's `_timer_toggle`, independent of any particular
 # GameSession (it survives a New Game).
 var _timer_enabled: bool = false
-
-# `$Layout/Margin/Content/...` look up the child nodes declared in scenes/main.tscn —
-# the same shorthand board_view.gd itself uses for its own "Grid" child.
-# `@onready` runs this once those children actually exist, rather than too
-# early (see board_view.gd for the same pattern). Everything visible lives
-# inside `Content`, a VBoxContainer that stacks top-to-bottom instead of
-# each node anchoring itself to a hand-picked pixel offset, so the whole
-# screen reflows on a narrower/taller window (a phone in portrait) instead
-# of clipping or running off-screen. `Layout`, the actual direct child of
-# Main, is a ScrollContainer (see drag_steady_scroll.gd) around it all — a safety net in case
-# some screen is too short to fit everything (the whole page scrolls
-# rather than cropping), not part of the reflow itself. `Margin`, right
-# below it, just adds a fixed border of breathing room around `Content`
-# on all four sides (see main.tscn) so nothing sits flush against the
-# screen edge.
-# The start menu on the box lid (see start_card.gd).
-@onready var _start_card: Control = $BoxLid/Box/Hinge/Lid/CardArea/Card/Items
-# Its "Jouer en ligne" menu, and the connection to the server it uses (created in
-# `_ready`: a node, so its `_process` reads the socket every frame).
-@onready var _online_menu: OnlineMenu = $BoxLid/Box/Hinge/Lid/CardArea/Card/Items/Online
+# The connection to the server the "Jouer en ligne" menu uses (a node,
+# added in `_ready`, so its `_process` reads the socket every frame).
 var _online_client := OnlineClient.new()
 # The online game on screen, by its server id; "" for a game on this
 # device. Played like a local game, except: no save file (the server keeps
@@ -103,6 +85,25 @@ var _online_update_missed := false
 # Game id -> the session as this device last showed it, to recap what the
 # others scored meanwhile (see `_begin_turn`). Kept while the app runs.
 var _online_last_seen := {}
+
+# `$Layout/Margin/Content/...` look up the child nodes declared in scenes/main.tscn —
+# the same shorthand board_view.gd itself uses for its own "Grid" child.
+# `@onready` runs this once those children actually exist, rather than too
+# early (see board_view.gd for the same pattern). Everything visible lives
+# inside `Content`, a VBoxContainer that stacks top-to-bottom instead of
+# each node anchoring itself to a hand-picked pixel offset, so the whole
+# screen reflows on a narrower/taller window (a phone in portrait) instead
+# of clipping or running off-screen. `Layout`, the actual direct child of
+# Main, is a ScrollContainer (see drag_steady_scroll.gd) around it all — a safety net in case
+# some screen is too short to fit everything (the whole page scrolls
+# rather than cropping), not part of the reflow itself. `Margin`, right
+# below it, just adds a fixed border of breathing room around `Content`
+# on all four sides (see main.tscn) so nothing sits flush against the
+# screen edge.
+# The start menu on the box lid (see start_card.gd).
+@onready var _start_card: Control = $BoxLid/Box/Hinge/Lid/CardArea/Card/Items
+# Its "Jouer en ligne" menu (see `_online_client` above).
+@onready var _online_menu: OnlineMenu = $BoxLid/Box/Hinge/Lid/CardArea/Card/Items/Online
 # The board with the hand (or palette and clue list) beside or under it:
 # its layout is play_area.gd's job, main.gd only says which orientation
 # (see `_update_play_area_orientation` below).
@@ -864,7 +865,9 @@ func _hand() -> Array[Tile]:
 # Whose hand is shown: on this device, the current player's; online,
 # always mine.
 func _viewer_id() -> int:
-	return OnlineGame.my_id(_online_view) if _online_game != "" else _session.turns.current_player_id()
+	return (
+		OnlineGame.my_id(_online_view) if _online_game != "" else _session.turns.current_player_id()
+	)
 
 
 # Whether the turn under way may be played here: always on this device;
@@ -1032,8 +1035,12 @@ func _refresh_views() -> void:
 	# `*_behavior_recursive` switches it off for a node and every node
 	# under it at once (a Godot 4.5+ property; INHERITED undoes it).
 	var play := _can_play()
-	_play_area.mouse_behavior_recursive = MOUSE_BEHAVIOR_INHERITED if play else MOUSE_BEHAVIOR_DISABLED
-	_play_area.focus_behavior_recursive = FOCUS_BEHAVIOR_INHERITED if play else FOCUS_BEHAVIOR_DISABLED
+	_play_area.mouse_behavior_recursive = (
+		MOUSE_BEHAVIOR_INHERITED if play else MOUSE_BEHAVIOR_DISABLED
+	)
+	_play_area.focus_behavior_recursive = (
+		FOCUS_BEHAVIOR_INHERITED if play else FOCUS_BEHAVIOR_DISABLED
+	)
 	# Only a turn-based game is timed; free play has no time limit.
 	_game_clock.session = null if _is_free_play() else _session
 	if _is_free_play():

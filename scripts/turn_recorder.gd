@@ -26,7 +26,9 @@ func place_tile(row: int, col: int, tile: Tile) -> bool:
 	var front := tile.is_showing_front()
 	var done := session.place_tile(row, col, tile)
 	if done:
-		actions.append({"type": "place", "row": row, "col": col, "tile": _index(tile), "front": front})
+		actions.append(
+			{"type": "place", "row": row, "col": col, "tile": _index(tile), "front": front}
+		)
 	return done
 
 
@@ -40,7 +42,15 @@ func remove_tile(row: int, col: int) -> Tile:
 func move_tile(from_row: int, from_col: int, to_row: int, to_col: int) -> bool:
 	var done := session.move_tile(from_row, from_col, to_row, to_col)
 	if done:
-		actions.append({"type": "move", "from_row": from_row, "from_col": from_col, "to_row": to_row, "to_col": to_col})
+		actions.append(
+			{
+				"type": "move",
+				"from_row": from_row,
+				"from_col": from_col,
+				"to_row": to_row,
+				"to_col": to_col
+			}
+		)
 	return done
 
 

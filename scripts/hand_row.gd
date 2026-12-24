@@ -32,7 +32,12 @@ signal tile_reordered(tile: Tile, before: Tile)
 func _can_drop_data(_at_position: Vector2, data: Variant) -> bool:
 	return (
 		data is Dictionary
-		and (data.has("from_row") or data.has("cells") or data.has("from_tray") or data.keys() == ["tile"])
+		and (
+			data.has("from_row")
+			or data.has("cells")
+			or data.has("from_tray")
+			or data.keys() == ["tile"]
+		)
 	)
 
 
