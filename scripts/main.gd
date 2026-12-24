@@ -825,7 +825,9 @@ func _on_end_turn_pressed() -> void:
 		# state seen makes the new one the next recap's starting point.
 		_online_last_seen.erase(_online_game)
 		_show_online_view(_online_game, view)
-		if _online_update_missed:
+		# My turn again already (the others are done): only `get_game` makes
+		# the server start timing it.
+		if _online_update_missed or _can_play():
 			_open_online_game(_online_game, true)
 		return
 	_session.end_turn()
