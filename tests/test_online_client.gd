@@ -182,6 +182,12 @@ func _test_timeout_then_reconnect() -> void:
 # The server listens on 127.0.0.1 only: "localhost" (::1, then 127.0.0.1)
 # must try IPv6 first and still get in over IPv4.
 func _test_ipv6_first() -> void:
+	var has_ipv6 := Array(IP.resolve_hostname_addresses("localhost")).any(
+		func(address: String) -> bool: return address.contains(":")
+	)
+	if not has_ipv6:
+		print("SKIP: no IPv6 address for localhost")
+		return
 	var client := _client(_SETTINGS)
 	client.url = "ws://localhost:%d" % _port
 	var targets: Array = await client._targets(Time.get_ticks_msec() + 5000.0)

@@ -20,6 +20,8 @@ func _initialize() -> void:
 	_test_replay_matches_live()
 	_test_refused_not_recorded()
 	_test_reset_recorded()
+	_test_block_move_replays()
+	_test_discard_replays()
 
 	if _failures == 0:
 		print("\nAll checks passed.")
@@ -99,3 +101,35 @@ func _test_reset_recorded() -> void:
 	recorder.reset_turn()
 	_check(TurnActions.apply(replayed, recorder.actions), "place then reset replays")
 	_check(_same_board(live.board, replayed.board) and replayed.board.is_empty(4, 0), "...to the turn-start board")
+
+
+# Two tiles slid as a block, by an offset that differs in columns and rows:
+# swapping them in the [col, row] pairs would land elsewhere.
+func _test_block_move_replays() -> void:
+	var pair := _session_and_copy()
+	var live: GameSession = pair[0]
+	var replayed: GameSession = pair[1]
+	var recorder := TurnRecorder.new(live)
+	recorder.place_tile(4, 1, live.bag.hand(0)[0])
+	recorder.place_tile(4, 2, live.bag.hand(0)[0])
+	# Cells are Vector2i(col, row).
+	var cells: Array[Vector2i] = [Vector2i(1, 4), Vector2i(2, 4)]
+	_check(recorder.move_tiles(cells, Vector2i(3, 1)), "a block moves")
+	_check(TurnActions.apply(replayed, JSON.parse_string(JSON.stringify(recorder.actions))), "...and replays")
+	_check(_same_board(live.board, replayed.board) and not replayed.board.is_empty(5, 4), "...to the same cells")
+
+
+func _test_discard_replays() -> void:
+	var pair := _session_and_copy()
+	var live: GameSession = pair[0]
+	var replayed: GameSession = pair[1]
+	var recorder := TurnRecorder.new(live)
+	var hand := live.bag.hand(0)
+	recorder.set_marked_for_discard(hand[0], true)
+	recorder.set_marked_for_discard(hand[1], true)
+	recorder.set_marked_for_discard(hand[0], false)
+	_check(TurnActions.apply(replayed, JSON.parse_string(JSON.stringify(recorder.actions))), "marking and unmarking replays")
+	# Tiles are compared by their index in the pool: each session has its own.
+	var marked := func(session: GameSession) -> Array:
+		return session.marked_for_discard().map(func(tile: Tile) -> int: return session.pool.tiles.find(tile))
+	_check(marked.call(replayed) == marked.call(live) and marked.call(live).size() == 1, "...leaving the same tile marked")
