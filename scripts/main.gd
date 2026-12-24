@@ -486,8 +486,9 @@ func _on_saved_game_chosen(path: String) -> void:
 # A game from the online menu's list (see online_menu.gd), or the one on
 # screen fetched again: asks the server for it, then shows it. A game not
 # started yet (no board) stays in the menu. On failure, what's on screen
-# stays as it was.
-func _open_online_game(game_id: String) -> void:
+# stays as it was. `keep_moves` (a fetch nobody asked for): don't rebuild
+# over moves made while waiting.
+func _open_online_game(game_id: String, keep_moves := false) -> void:
 	# "" when coming from the menu, else the game on screen.
 	var shown := _online_game
 	if shown == "":
@@ -497,6 +498,14 @@ func _open_online_game(game_id: String) -> void:
 	# too late.
 	if _online_game != shown or (shown == "" and not _online_menu.visible):
 		return
+	# The same checks as before the fetch (see `_on_online_game_updated`):
+	# the turn may have moved on meanwhile.
+	if keep_moves and shown != "":
+		if _input_blocker.visible:
+			_online_update_missed = true
+			return
+		if _can_play() and not _turn.actions.is_empty():
+			return
 	if shown == "":
 		_online_menu.show_loaded(view.get("error", ""))
 	elif view.has("error"):
@@ -530,7 +539,7 @@ func _on_online_game_updated(game_id: String) -> void:
 		return
 	if _can_play() and not _turn.actions.is_empty():
 		return
-	_open_online_game(game_id)
+	_open_online_game(game_id, true)
 
 
 # The app is back from the background, or the connection dropped: pushes
@@ -817,7 +826,7 @@ func _on_end_turn_pressed() -> void:
 		_online_last_seen.erase(_online_game)
 		_show_online_view(_online_game, view)
 		if _online_update_missed:
-			_open_online_game(_online_game)
+			_open_online_game(_online_game, true)
 		return
 	_session.end_turn()
 	_begin_turn()
