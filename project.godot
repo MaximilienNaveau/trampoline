@@ -10,6 +10,12 @@ config_version=5
 config/name="trampoline"
 config/description="Un jeu pour faire rebondir les mots"
 run/main_scene="res://scenes/main.tscn"
+; The online server's export (the "Server" preset, feature "server") starts
+; on its own scene instead (see doc/SERVER.md).
+run/main_scene.server="res://scenes/server.tscn"
+; Its log goes to a file, where Godot would otherwise hold printed lines
+; back until its buffer fills: write each line out at once.
+run/flush_stdout_on_print.server=true
 ; Android's back button opens "Quitter la partie" instead of killing the
 ; app (see scripts/quit_game_button.gd).
 config/quit_on_go_back=false
