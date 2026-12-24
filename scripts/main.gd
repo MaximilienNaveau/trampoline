@@ -865,7 +865,11 @@ func _begin_turn() -> void:
 				for col in range(Board.COLUMNS):
 					cells.append(Vector2i(col, row))
 			_board_view.hop(cells, 0.012)
+			var session := _session
 			await get_tree().create_timer(1.8).timeout
+			# Left meanwhile (a finished online game quits without asking).
+			if _session != session:
+				return
 		_sound_effects.play("game_end")
 		# Online, "Rejouer" is hidden: a new game is made from the online menu.
 		_end_screen.show_result(_session, _all_player_names(), not _online.is_on())
