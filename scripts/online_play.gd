@@ -123,13 +123,15 @@ func send_turn(play_time: float) -> Dictionary:
 # My turn's points are counted: shows `answer`, what `send_turn` returned.
 # Fetched again if it changed meanwhile, or if it's my turn again already
 # (the others are done): only "get_game" makes the server start timing it.
+# Not once it's over: nothing more can change (and the end screen would
+# show twice).
 func turn_counted(answer: Dictionary) -> void:
 	_sending = false
 	# No recap of my own turn (see `scored_since`): forgetting the last
 	# state seen makes the new one the next recap's starting point.
 	_last_seen.erase(game_id)
 	show_game(game_id, answer)
-	if _update_missed or is_my_turn():
+	if view["online"]["status"] == "playing" and (_update_missed or is_my_turn()):
 		_fetch(true)
 
 
@@ -177,20 +179,20 @@ func _has_moves() -> bool:
 
 
 # Asks the server for the game on screen and shows it. On failure, what's
-# on screen stays. `keep_moves` (a fetch nobody asked for): the same checks
-# as `_on_game_updated` again, the turn may have moved on while waiting.
+# on screen stays. The turn may have moved on while waiting: a turn being
+# sent meanwhile (pressed again after a refusal, say) is not rebuilt under,
+# and with `keep_moves` (a fetch nobody asked for) nor are its moves.
 func _fetch(keep_moves: bool) -> void:
 	var shown := game_id
 	var answer := await client.request("get_game", {"game": shown})
 	# Left the game (or opened another) while waiting: too late.
 	if game_id != shown:
 		return
-	if keep_moves:
-		if _sending:
-			_update_missed = true
-			return
-		if _has_moves():
-			return
+	if _sending:
+		_update_missed = true
+		return
+	if keep_moves and _has_moves():
+		return
 	if answer.has("error"):
 		told.emit(OnlineMenu.error_text(answer["error"]))
 	else:
