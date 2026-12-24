@@ -490,13 +490,18 @@ func _on_saved_game_chosen(path: String) -> void:
 func _open_online_game(game_id: String) -> void:
 	# "" when coming from the menu, else the game on screen.
 	var shown := _online_game
+	if shown == "":
+		_online_menu.show_loading()
 	var view := await _online_client.request("get_game", {"game": game_id})
-	# Left the game (or opened another) while waiting: too late.
-	if _online_game != shown:
+	# Left the game (or opened another, or left the menu) while waiting:
+	# too late.
+	if _online_game != shown or (shown == "" and not _online_menu.visible):
 		return
-	if view.get("error") == "unreachable":
+	if shown == "":
+		_online_menu.show_loaded(view.get("error", ""))
+	elif view.get("error") == "unreachable":
 		_set_end_turn_message("Connexion impossible")
-	elif not view.has("error"):
+	if not view.has("error"):
 		_show_online_view(game_id, view)
 
 

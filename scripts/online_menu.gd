@@ -145,6 +145,19 @@ func _show_connection(error: String) -> void:
 		await _refresh()
 
 
+# While main.gd fetches the game picked in the list.
+func show_loading() -> void:
+	_show_status("Chargement…")
+
+
+# The fetch is over: my name again, or the server's `error` code.
+func show_loaded(error: String) -> void:
+	if error == "":
+		_show_status(_name_line())
+	else:
+		_show_error(error)
+
+
 # The status line in ink: my name, or what is going on.
 func _show_status(text: String) -> void:
 	_status.theme_type_variation = &"InkLabel"
