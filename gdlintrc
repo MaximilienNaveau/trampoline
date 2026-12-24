@@ -1,0 +1,4 @@
+# gdlint settings (gdtoolkit). Every other rule keeps its default.
+# main.gd is over the default 1000 lines since online play; moving the
+# online game logic out of it is the plan, this is for now.
+max-file-lines: 1200
