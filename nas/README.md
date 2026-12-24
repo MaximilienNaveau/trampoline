@@ -1,7 +1,8 @@
 # The online server as a Synology package
 
 `nix build .#server-spk` builds `result/trampoline-server-VERSION.spk`, a
-package for Synology NAS running DSM 7 on 64-bit ARM (the DS418). Install
+package for Synology NAS running DSM 7 on 64-bit ARM (the DS418); each
+GitHub Release carries it too, as `trampoline-vVERSION-server.spk`. Install
 it with *Package Center → Manual Install*: DSM warns that it doesn't come
 from Synology, which is expected.
 

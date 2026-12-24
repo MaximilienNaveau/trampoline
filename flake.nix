@@ -297,7 +297,8 @@
             # Where DSM installs the package's files.
             target = "/var/packages/trampoline/target";
             # The package's own build number: raise it for each new
-            # package of the same version, or DSM won't see an update.
+            # package of the same version, or DSM won't see an update
+            # (tools/release.sh puts it back to 0001 for a new version).
             build = "0003";
           in
           pkgs.runCommand "trampoline-server-spk-${version}"
@@ -370,6 +371,9 @@
         # `nix flake check -L` runs everything CI runs: formatting, lint,
         # the audio pipeline, the unit tests on Linux, and every export.
         checks = exports // {
+          # The server's Synology package: built on every push, so a
+          # release (release.yml) can publish it with the game.
+          server-spk = serverSpk;
           # The committed music and sound effects are what tools/audio/
           # renders (two renders are identical: see tools/audio/README.md).
           audio-committed = pkgs.runCommand "trampoline-audio-committed" { } ''
