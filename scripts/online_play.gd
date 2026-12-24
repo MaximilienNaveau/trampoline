@@ -1,8 +1,8 @@
 # The online game on screen (see doc/SERVER.md), as far as the server is
 # concerned: which game it is, what the server last said about it, sending
 # my turn, and fetching the game again when it changed on the server.
-# main.gd draws whatever it is handed (`game_shown`) and says what it is
-# told (`told`): this script shows nothing itself.
+# main.gd draws whatever it is handed (`game_shown`) and says what went
+# wrong (`failed`): this script shows nothing itself.
 #
 # A Node (not a plain object) for its `_notification`: Godot sends it when
 # the app comes back from the background. main.gd adds it as a child.
@@ -12,8 +12,9 @@ extends Node
 # Show `session`, the game on screen as the server has it now, rebuilt
 # from scratch (a turn under way starts over).
 signal game_shown(session: GameSession)
-# Something to tell the player during the game: a server error, in French.
-signal told(text: String)
+# A request about the game failed: `error` is the server's code (see
+# OnlineMenu.error_text for what the player reads).
+signal failed(error: String)
 
 # Set by main.gd before adding this node: the connection to the server,
 # and where the dictionary comes from (main.gd loads it once, on a thread).
@@ -91,7 +92,7 @@ func leave() -> void:
 # Sends my turn's moves (`turn`), the game's play time now being
 # `play_time`. Returns the server's answer: the game's new state, to pass
 # to `turn_counted` once its points are counted, or an error — then the
-# turn is over here: why is told (unless it's only that an earlier send of
+# turn is over here: `failed` says why (unless it's only that an earlier send of
 # this turn counted), and the game fetched as the server has it, except
 # when the server can't be reached (the moves stay, to send again).
 func send_turn(play_time: float) -> Dictionary:
@@ -114,7 +115,7 @@ func send_turn(play_time: float) -> Dictionary:
 	# "not_your_turn", or "game_changed" once my turn is back. No refusal to
 	# show then, just the game.
 	if not error in ["not_your_turn", "game_changed"]:
-		told.emit(OnlineMenu.error_text(error))
+		failed.emit(error)
 	if error != "unreachable":
 		_fetch(false)
 	return answer
@@ -194,6 +195,6 @@ func _fetch(keep_moves: bool) -> void:
 	if keep_moves and _has_moves():
 		return
 	if answer.has("error"):
-		told.emit(OnlineMenu.error_text(answer["error"]))
+		failed.emit(answer["error"])
 	else:
 		show_game(shown, answer)

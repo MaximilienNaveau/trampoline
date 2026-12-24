@@ -270,7 +270,9 @@ func _ready() -> void:
 	_online.client = _online_client
 	_online.dictionary = _dictionary
 	_online.game_shown.connect(_start_session)
-	_online.told.connect(_set_end_turn_message)
+	_online.failed.connect(
+		func(error: String) -> void: _set_end_turn_message(OnlineMenu.error_text(error))
+	)
 	add_child(_online)
 	_end_screen.replay_pressed.connect(_on_replay_pressed)
 	_end_screen.menu_pressed.connect(_start_new_game)
@@ -753,7 +755,7 @@ func _on_end_turn_pressed() -> void:
 	_input_blocker.grab_focus()
 	# Online, the server replays the turn's actions and ends it (see
 	# TurnActions). Its answer is the game's new state, or why it refused
-	# (told by `_online`, which then shows the game as the server has it).
+	# (`_online.failed`; it then shows the game as the server has it).
 	var view := {}
 	if _online.is_on():
 		view = await _online.send_turn(_session.play_time)

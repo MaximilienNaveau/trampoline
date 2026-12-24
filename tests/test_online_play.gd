@@ -58,8 +58,8 @@ func _initialize() -> void:
 			shown.append(session)
 			play.turn = TurnRecorder.new(session)
 	)
-	var told := []
-	play.told.connect(told.append)
+	var failed := []
+	play.failed.connect(failed.append)
 
 	play.show_game(game, await ann.request("get_game", {"game": game}))
 	_check(play.is_on() and play.is_my_turn() and shown.size() == 1, "Ann's game is shown, her turn")
@@ -82,11 +82,11 @@ func _initialize() -> void:
 	# Ann's pass sent once more (its answer lost, say), now that her turn is
 	# back: refused, not played twice, and nothing to tell her.
 	play.view = stale_view
-	told.clear()
+	failed.clear()
 	answer = await play.send_turn(shown[-1].play_time)
 	await _frames(30)
 	_check(answer.get("error") == "game_changed", "her pass sent again is refused")
-	_check(told.is_empty(), "...silently")
+	_check(failed.is_empty(), "...silently")
 	_check(int(play.view["online"]["turns_played"]) == 2, "...and the game shown as it is (2 turns)")
 
 	# A move made: a push (Bob ends the game, say) doesn't wipe it.
