@@ -130,8 +130,9 @@ func _show_page(page: Control) -> void:
 # Godot calls `_notification` for engine-wide events: this one when the app
 # returns to the foreground (on Android), maybe after missing pushes.
 func _notification(what: int) -> void:
-	# `client` check: only once `open` has been used.
-	if what == NOTIFICATION_APPLICATION_RESUMED and client != null and client.saved_name() != "":
+	# `client` check: only once `open` has been used. With no name yet too:
+	# a first connection that failed is tried again (see `_on_game_updated`).
+	if what == NOTIFICATION_APPLICATION_RESUMED and client != null:
 		_on_game_updated("")
 
 
