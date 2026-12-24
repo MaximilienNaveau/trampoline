@@ -547,9 +547,13 @@ func _on_online_game_updated(game_id: String) -> void:
 # may have been missed, so the online game on screen is fetched again (which
 # reconnects). A finished game can't have changed, and during my own turn
 # a rebuild would restart its clock (the turn's time would go uncounted);
-# a game ended meanwhile shows when the turn is sent.
+# a game ended meanwhile shows when the turn is sent. Once my turn is
+# being sent (`_input_blocker`), it is no longer mine to lose: the game is
+# fetched once its points are counted (see `_online_update_missed`).
 func _refetch_online_game() -> void:
-	if _online_game != "" and not _session.is_game_over() and not _can_play():
+	if _online_game == "" or _session.is_game_over():
+		return
+	if _input_blocker.visible or not _can_play():
 		_on_online_game_updated(_online_game)
 
 
