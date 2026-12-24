@@ -57,7 +57,7 @@ each source and licence noted in an assets README.
       "Reprendre une partie"), playing a turn and sending it, the others'
       turns arriving while the game is open. Android has the INTERNET
       permission.
-- [ ] The next release notes say that Android now asks for the Internet
+- [x] The next release notes say that Android now asks for the Internet
       (for online play only), and the store description's "aucune donnée
       collectée" gets a word about the online name and friends list.
 

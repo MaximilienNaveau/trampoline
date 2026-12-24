@@ -1,6 +1,7 @@
 name: Release
 
-# A `v*` tag triggers a real, public release: a GitHub Release, a gh-pages
+# A `v*` tag triggers a real, public release: a GitHub Release (the game
+# for every platform and the server's Synology package), a gh-pages
 # deploy of the Web build, and an update of the F-Droid repo (magamajo).
 # Unity used this exact same pattern (last tag: v3.2.0) but is retired and
 # won't be released again, so the next tag is unambiguously this (Godot)
@@ -156,6 +157,8 @@ jobs:
           # signing leftovers stay in android-build/, which isn't uploaded:
           # only artifacts/trampoline-* is.)
           cp android-build/signed.apk "trampoline-${{ github.ref_name }}-android.apk"
+          # The online server, for DSM's Package Center (nas/README.md).
+          cp server-build/*.spk "trampoline-${{ github.ref_name }}-server.spk"
 
       # A dry run (workflow_dispatch) keeps its result as a private workflow
       # artifact instead, to inspect without publishing anything.

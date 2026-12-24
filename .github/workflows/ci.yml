@@ -6,8 +6,8 @@ name: CI
 # - audio: renders the music and sound effects from tools/audio/ and
 #   checks they are the ones committed in assets/audio/;
 # - game: formatting, lint, the unit tests on Linux, and every export
-#   (Linux, Windows, macOS, Web, Android), uploaded as workflow
-#   artifacts. release.yml calls this workflow and publishes those.
+#   (Linux, Windows, macOS, Web, Android) and the server's Synology
+#   package, uploaded as workflow artifacts. release.yml calls this workflow and publishes those.
 on:
   push:
     branches: [main]
@@ -82,6 +82,8 @@ jobs:
             cp -rL --no-preserve=mode "$(nix build ".#$platform" --no-link --print-out-paths)/." "build/$platform/"
           done
           chmod +x build/linux/trampoline.x86_64
+          mkdir -p build/server
+          cp -L --no-preserve=mode "$(nix build .#server-spk --no-link --print-out-paths)"/*.spk build/server/
 
       - name: Upload Linux build
         uses: actions/upload-artifact@v6
@@ -114,3 +116,10 @@ jobs:
         with:
           name: android-build
           path: build/android/trampoline.apk
+
+      # The online server, to install on the NAS (nas/README.md).
+      - name: Upload the server package
+        uses: actions/upload-artifact@v6
+        with:
+          name: server-build
+          path: build/server

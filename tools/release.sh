@@ -4,11 +4,12 @@
 #   tools/release.sh --resume                      finish the last tag's release
 #
 # 1. Game repo: branch release-X.Y.Z off main, bump the version
-#    (export_presets.cfg, flake.nix), write the release notes in $EDITOR
+#    (export_presets.cfg, flake.nix, the server package's build back to
+#    0001), write the release notes in $EDITOR
 #    (fastlane/.../fr-FR/changelogs/<versionCode>.txt), open the PR, wait
 #    for CI, merge it.
 # 2. Tag vX.Y.Z on main and wait for release.yml: GitHub Release (signed
-#    APK), gh-pages and magamajo.
+#    APK, server package), gh-pages and magamajo.
 # 3. nixpkgs (../nixpkgs): new version and source hash, test build, then
 #    amend the "init" PR while it isn't merged, or open an update PR.
 # 4. fdroiddata (../fdroiddata): while the recipe isn't in F-Droid yet,
@@ -85,6 +86,8 @@ if ! git rev-parse -q --verify "refs/tags/v$version" >/dev/null && [ "$pr_state"
       export_presets.cfg
     sed -i "s/^\( *version = \)\"${current//./\\.}\";/\1\"$version\";/" flake.nix
     grep -q "version = \"$version\";" flake.nix || die "flake.nix: no version = \"$current\"; to bump"
+    # The server package's version is the game's plus its build number.
+    sed -i 's/^\( *build = \)"[0-9]*";/\1"0001";/' flake.nix
     git commit -q -am "Bump the version to $version"
   fi
 
