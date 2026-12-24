@@ -292,6 +292,18 @@ func _test_game_flow() -> void:
 	_check(expected > 0 and after.turns.player_score(0) == expected, "...worth what it's worth live (%d)" % expected)
 	_check(is_equal_approx(after.play_time, 30.0), "...the clock counts 30 s, not the 9999 claimed")
 	_check(after.turns.current_player_id() == 1, "...and it's Bob's turn")
+	view = _reply(_send(server, alice, {"type": "get_game", "id": 40, "game": game}))
+	_check(view["online"]["turns_played"] == 1, "...one turn played, the view says")
+
+	# Bob passes (no actions): Alice's turn again. Her word sent once more
+	# (its reply lost, say) carries the count it was played on: refused.
+	out = _send(server, clients["Bob"], {"type": "submit_turn", "id": 41, "game": game, "actions": [], "seconds": 1, "turns_played": 1})
+	_check(not _reply(out).has("error"), "Bob passes")
+	var replay := {"type": "submit_turn", "id": 42, "game": game, "actions": actions, "seconds": 1, "turns_played": 0}
+	_check(_reply(_send(server, alice, replay)).get("error") == "game_changed", "Alice's word sent again is refused")
+	_check(server.session(game).turns.player_score(0) == expected, "...and isn't counted twice")
+	replay["turns_played"] = "x"
+	_check(_reply(_send(server, alice, replay)).get("error") == "bad_request", "a count that isn't a number is refused")
 
 	# Ending, revoking, restarting, cleaning up.
 	out = _send(server, clients["Bob"], {"type": "end_game", "id": 29, "game": game})
