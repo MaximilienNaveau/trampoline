@@ -31,19 +31,23 @@ func _initialize() -> void:
 
 
 # Puts tiles whose yellow face spells `word` into player 0's hand (taken
-# from the bag or the other hands: the bag is shuffled) and returns their
-# indexes in the pool, in order.
+# from the bag or any hand: the bag is shuffled, and a letter's every tile
+# may already be in player 0's hand, as all 3 M's are about once in 1000
+# deals) and returns their indexes in the pool, in order.
 func _word_in_hand(session: GameSession, word: String) -> Array[int]:
 	var indexes: Array[int] = []
 	for letter in word:
-		var places: Array = [session.bag.undrawn_tiles(), session.bag.hand(1)]
+		var places: Array = [session.bag.undrawn_tiles(), session.bag.hand(1), session.bag.hand(0)]
 		var found := false
 		for place in places:
 			for tile in place:
-				if not found and tile.front_letter() == letter and tile.is_showing_front():
+				var index: int = session.pool.tiles.find(tile)
+				# `not in indexes`: a tile already picked for an earlier letter.
+				var fits: bool = tile.front_letter() == letter and tile.is_showing_front()
+				if not found and fits and index not in indexes:
 					place.erase(tile)
 					session.bag.hand(0).append(tile)
-					indexes.append(session.pool.tiles.find(tile))
+					indexes.append(index)
 					found = true
 	return indexes
 
