@@ -74,6 +74,9 @@ func _ready() -> void:
 	_back_button.pressed.connect(_on_back)
 	_ok_button.pressed.connect(_create_game)
 	$NameForm/NameButton.pressed.connect(_on_name_chosen)
+	# `text_submitted`: Enter pressed in a LineEdit (the text is ignored).
+	_name_edit.text_submitted.connect(_on_name_chosen.unbind(1))
+	_filter_edit.text_submitted.connect(_on_filter_submitted.unbind(1))
 	$Games/NewGameButton.pressed.connect(_start_new_game)
 	$Games/ManageButton.pressed.connect(_show_page.bind(_manage_page))
 	_plus_button.pressed.connect(_open_picker)
@@ -83,6 +86,12 @@ func _ready() -> void:
 	_add_button.pressed.connect(
 		func() -> void: _act("add_friend", {"name": _filter_edit.text.strip_edges()}, _add_button)
 	)
+
+
+# Enter in the filter: "Ajouter", when it is offered and not already sent.
+func _on_filter_submitted() -> void:
+	if _add_button.visible and not _add_button.disabled:
+		_add_button.pressed.emit()
 
 
 # Shows the menu on its games page and goes online: the name prompt on a
