@@ -5,6 +5,8 @@
 #   godot4 --headless --path . res://scenes/server.tscn -- revoke NAME [--data DIR]
 #   godot4 --headless --path . res://scenes/server.tscn -- list [--data DIR]
 #   godot4 --headless --path . res://scenes/server.tscn -- code NAME [--data DIR]
+#   godot4 --headless --path . res://scenes/server.tscn -- unrevoke NAME [--data DIR]
+#   godot4 --headless --path . res://scenes/server.tscn -- delete NAME [--data DIR]
 #
 # Everything after `--` is for this script (Godot keeps the rest). Only the
 # networking is here: each message is handed to GameServer (see
@@ -50,15 +52,19 @@ func _ready() -> void:
 			_server = GameServer.new(data, FrenchDictionary.new())
 			if not listen(port):
 				get_tree().quit(1)
-		"revoke":
+		"revoke", "unrevoke", "delete":
 			var name: String = args[1] if args.size() > 1 else ""
 			var accounts := Accounts.new(data.path_join("accounts.json"))
-			var revoked := accounts.revoke(name)
-			if revoked:
+			var done := (
+				accounts.delete(name)
+				if command == "delete"
+				else accounts.revoke(name, command == "revoke")
+			)
+			if done:
 				accounts.tell_server()
 			else:
 				printerr("no such account: " + name)
-			get_tree().quit(0 if revoked else 1)
+			get_tree().quit(0 if done else 1)
 		"code":
 			# For a player who lost their only device: what they type in
 			# "J'ai déjà un compte" on the new one. nas/ui/accounts.cgi reads
@@ -78,7 +84,7 @@ func _ready() -> void:
 				print(name)
 			get_tree().quit()
 		_:
-			printerr("usage: -- serve [--port N] [--data DIR] | revoke NAME | code NAME | list")
+			printerr("usage: -- serve [--port N] [--data DIR] | revoke NAME | unrevoke NAME | delete NAME | code NAME | list")
 			get_tree().quit(1)
 
 

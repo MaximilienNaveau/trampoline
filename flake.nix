@@ -299,7 +299,7 @@
             # The package's own build number: raise it for each new
             # package of the same version, or DSM won't see an update
             # (tools/release.sh puts it back to 0001 for a new version).
-            build = "0004";
+            build = "0007";
           in
           pkgs.runCommand "trampoline-server-spk-${version}"
             {
@@ -349,7 +349,7 @@
               thirdparty="yes"
               ctl_stop="yes"
               dsmuidir="ui"
-              dsmappname="com.trampoline.accounts"
+              dsmappname="SYNO.SDS.App.Trampoline.Instance"
               EOF
               mkdir -p "$out"
               tar $flags -C "$work/spk" -cf "$out/trampoline-server-${version}.spk" \
@@ -534,7 +534,7 @@
                 # Every card's frames, numbered on, make the GIF's.
                 mkdir "$work/gif"
                 frame=0
-                cards=$(grep -c '^\s*"caption": "' "$work/proj/scripts/how_to_play_cards.gd")
+                cards=$(grep -c '^\s*"caption":' "$work/proj/scripts/how_to_play_cards.gd")
                 for card in $(seq 0 $((cards - 1))); do
                   echo "card $((card + 1))/$cards"
                   shot howto "$card" "$work/card$card"

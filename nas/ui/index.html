@@ -3,22 +3,27 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Trampoline : codes de connexion</title>
+<title>Trampoline : les joueurs</title>
 <style>
   body { font: 16px/1.5 sans-serif; max-width: 34rem; margin: 2rem auto; padding: 0 1rem; color: #222; background: #fff; }
   h1 { font-size: 1.4rem; }
-  li { display: flex; justify-content: space-between; align-items: center; padding: .4rem 0; border-bottom: 1px solid #ddd; }
-  ul { padding: 0; }
+  #accounts { padding: 0; }
+  #accounts li { display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; padding: .4rem 0; border-bottom: 1px solid #ddd; }
+  #accounts span { flex: 1; min-width: 9rem; }
   button { font: inherit; padding: .3rem .8rem; }
   #result { min-height: 3rem; font-size: 1.1rem; }
   #result strong { font: bold 1.6rem monospace; user-select: all; }
 </style>
 </head>
 <body>
-<h1>Trampoline : rendre son compte à un joueur</h1>
-<p>Pour un joueur qui a perdu son seul appareil. Dans le jeu, sur le nouveau :
-Jouer en ligne, « J'ai déjà un compte », puis le code. Il marche une seule fois,
-pendant 24 heures. Donne-le seulement au joueur lui-même : il ouvre son compte.</p>
+<h1>Trampoline : les joueurs</h1>
+<ul>
+  <li><b>Code</b> : rend son compte à un joueur qui a perdu son seul appareil. Dans le jeu, sur le
+  nouveau : Jouer en ligne, « J'ai déjà un compte », puis le code. Il marche une seule fois, pendant
+  24 heures. Donne-le seulement au joueur lui-même : il ouvre son compte.</li>
+  <li><b>Bloquer</b> : le joueur ne peut plus se connecter, et son nom reste pris.</li>
+  <li><b>Supprimer</b> : efface le compte et ses sauvegardes en ligne, et arrête ses parties.</li>
+</ul>
 <p id="result" role="status">Chargement…</p>
 <ul id="accounts"></ul>
 <script>
@@ -28,44 +33,83 @@ let token = "";
 // Asks accounts.cgi (see there); throws what it answers when it refuses.
 async function ask(options) {
   const reply = await fetch("accounts.cgi?SynoToken=" + encodeURIComponent(token),
-    { ...options, headers: { "X-Trampoline": "1", "X-SYNO-TOKEN": token } });
+    // Given up after a minute, rather than waiting forever.
+    { ...options, signal: AbortSignal.timeout(60000), headers: { "X-Trampoline": "1", "X-SYNO-TOKEN": token } });
   const [status, ...lines] = (await reply.text()).trim().split("\n");
   if (!reply.ok || status !== "ok") throw new Error(reply.ok ? status : "Erreur " + reply.status);
   return lines.join("\n");
 }
 
-async function makeCode(name, button) {
-  button.disabled = true;
-  result.textContent = "Création du code…";
+// Sends `command` about `name`'s account, then lists the accounts again,
+// as they really are now, with what `say` makes of the answer above.
+async function act(command, name, say) {
+  for (const button of document.querySelectorAll("#accounts button")) button.disabled = true;
+  result.textContent = "Un instant…";
+  let shown;
   try {
-    const code = document.createElement("strong");
-    code.textContent = await ask({ method: "POST", body: name });
-    result.replaceChildren("Code pour " + name + " : ", code);
+    shown = say(await ask({ method: "POST", body: command + "\n" + name }));
   } catch (error) {
-    result.textContent = error.message;
+    shown = [error.name === "TimeoutError" ? "Pas de réponse du NAS." : error.message];
   }
-  button.disabled = false;
+  try {
+    await list();
+  } catch (error) {
+    shown.push(" La liste n'a pas pu être relue : rouvre cette fenêtre.");
+  }
+  result.replaceChildren(...shown);
+}
+
+function showCode(name, text) {
+  const code = document.createElement("strong");
+  code.textContent = text;
+  return ["Code pour " + name + " : ", code];
+}
+
+function remove(name) {
+  if (confirm("Supprimer le compte de " + name + " ? Ses parties en ligne s'arrêtent pour tous les "
+      + "joueurs et ses sauvegardes en ligne sont effacées. C'est définitif."))
+    act("delete", name, () => ["Compte de " + name + " supprimé."]);
+}
+
+// One account's row: its name and its buttons.
+function row(line) {
+  const blocked = line.endsWith(" (revoked)");
+  const name = blocked ? line.slice(0, -" (revoked)".length) : line;
+  const item = document.createElement("li");
+  const label = document.createElement("span");
+  label.textContent = blocked ? name + " (bloqué)" : name;
+  item.append(label);
+  const button = (text, onclick) => {
+    const made = document.createElement("button");
+    made.textContent = text;
+    // What a screen reader says: which account the button is for.
+    made.setAttribute("aria-label", text + " : " + name);
+    made.onclick = onclick;
+    item.append(made);
+  };
+  if (blocked) {
+    button("Débloquer", () => act("unrevoke", name, () => [name + " peut de nouveau se connecter."]));
+  } else {
+    button("Code", () => act("code", name, text => showCode(name, text)));
+    button("Bloquer", () => act("revoke", name, () => [name + " ne peut plus se connecter."]));
+  }
+  button("Supprimer", () => remove(name));
+  return item;
+}
+
+async function list() {
+  const lines = (await ask({})).split("\n").filter(line => line);
+  document.getElementById("accounts").replaceChildren(...lines.map(row));
+  result.textContent = lines.length ? "" : "Aucun compte.";
 }
 
 async function start() {
   try {
-    // DSM's token for this session, which it wants with each request.
-    token = (await (await fetch("/webman/login.cgi")).json()).SynoToken || "";
-    const names = (await ask({})).split("\n").filter(name => name);
-    result.textContent = names.length ? "" : "Aucun compte.";
-    for (const name of names) {
-      const row = document.createElement("li");
-      row.append(name);
-      // Shut out by the operator: a code would be of no use.
-      if (!name.endsWith(" (revoked)")) {
-        const button = document.createElement("button");
-        button.textContent = "Créer un code";
-        button.setAttribute("aria-label", "Créer un code pour " + name);
-        button.onclick = () => makeCode(name, button);
-        row.append(button);
-      }
-      document.getElementById("accounts").append(row);
-    }
+    // DSM's token for this session, which it wants with each request: from
+    // the window (see trampoline.js), or asked for if opened on its own.
+    token = decodeURIComponent(location.hash.slice(1))
+      || (await (await fetch("/webman/login.cgi")).json()).SynoToken || "";
+    await list();
   } catch (error) {
     result.textContent = error.message;
   }

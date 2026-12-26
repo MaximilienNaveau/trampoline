@@ -62,6 +62,7 @@ func _init(data_dir: String, dictionary: FrenchDictionary) -> void:
 		var record = JSON.parse_string(FileAccess.get_file_as_string(_games_dir.path_join(file)))
 		if record is Dictionary and record.get("online") is Dictionary:
 			_games[record["online"]["id"]] = record
+	_forget_deleted()
 
 
 # Handles `request`, from the connection whose state is `client` (an
@@ -74,6 +75,7 @@ func handle(client: Dictionary, request: Variant) -> Array[Dictionary]:
 		return [_error(null, "bad_request")]
 	# The operator may have shut someone out or made a code meanwhile.
 	accounts.reload_if_changed()
+	_forget_deleted()
 	var id = request.get("id")
 	var type = request.get("type")
 	# Checked before any comparison: in Godot 4, comparing a String with,
@@ -140,7 +142,7 @@ func handle(client: Dictionary, request: Variant) -> Array[Dictionary]:
 		"submit_turn":
 			return _submit_turn(id, me, record, request)
 		"end_game":
-			return _end_game(id, me, record)
+			return _end_game(id, record)
 	return [_error(id, "bad_request")]
 
 
@@ -148,6 +150,52 @@ func handle(client: Dictionary, request: Variant) -> Array[Dictionary]:
 # player is online once fewer.
 func disconnected(client: Dictionary) -> void:
 	_set_offline(client)
+
+
+# Takes the players whose account the operator just deleted (see
+# Accounts.delete) out of the games: one being played ends for everyone, as
+# with "end_game"; one still waiting goes on without them. Their name in
+# the games kept becomes "Max (supprimé)", which no account can be called:
+# whoever takes the name "Max" next doesn't get the old one's games.
+func _forget_deleted() -> void:
+	if accounts.deleted().is_empty():
+		return
+	for name: String in accounts.deleted():
+		backups.delete_all(name)
+		# A copy (`keys()`), as games are deleted on the way.
+		for game_id in _games.keys():
+			_take_out(name, _games[game_id])
+	accounts.forget_deleted()
+
+
+# Takes the deleted player `name` (lower-cased) out of one game, if in it.
+func _take_out(name: String, record: Dictionary) -> void:
+	var online: Dictionary = record["online"]
+	var game_id: String = online["id"]
+	var is_them := func(other: String) -> bool: return other.to_lower() == name
+	var place: int = online["players"].find_custom(is_them)
+	var invitation: int = online["invited"].find_custom(is_them)
+	if online["status"] == "waiting" and (place >= 0 or invitation >= 0):
+		if is_them.call(online["creator"]):
+			_delete(game_id)
+			return
+		if place >= 0:
+			online["players"].remove_at(place)
+		if invitation >= 0:
+			online["invited"].remove_at(invitation)
+		_settle(record)
+	elif place >= 0:
+		var gone: String = online["players"][place] + " (supprimé)"
+		if is_them.call(online["creator"]):
+			online["creator"] = gone
+		online["players"][place] = gone
+		record["game"]["player_names"][place] = gone
+		if online["status"] == "playing":
+			online["status"] = "finished"
+			online["finished_at"] = clock.call()
+			_touch(game_id)
+		else:
+			_save(game_id)
 
 
 # Deletes the games finished more than KEEP_FINISHED_SECONDS ago (server.gd
@@ -439,7 +487,7 @@ func _submit_turn(id: Variant, me: String, record: Dictionary, request: Dictiona
 # "end_game {game}": any player stops the game for everyone. One still
 # waiting is simply deleted; a started one is finished with the scores as
 # they stand.
-func _end_game(id: Variant, me: String, record: Dictionary) -> Array[Dictionary]:
+func _end_game(id: Variant, record: Dictionary) -> Array[Dictionary]:
 	var online: Dictionary = record["online"]
 	var game_id: String = online["id"]
 	var told := _tell_all(game_id)

@@ -84,6 +84,12 @@ func add_solved(name: String, solved: Array) -> Array:
 	return data["solved"]
 
 
+# Deletes everything kept for `name`.
+func delete_all(name: String) -> void:
+	if FileAccess.file_exists(_path(name)):
+		DirAccess.remove_absolute(_path(name))
+
+
 # Whether `id` is one `put` accepts: no "/" or "..", among others.
 static func is_valid_id(id: Variant) -> bool:
 	return id is String and _id_pattern.search(id) != null

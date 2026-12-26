@@ -1,12 +1,18 @@
 {
-  ".url": {
-    "com.trampoline.accounts": {
-      "type": "url",
-      "icon": "images/icon_{0}.png",
+  "trampoline.js": {
+    "SYNO.SDS.App.Trampoline.Instance": {
+      "type": "app",
       "title": "Trampoline",
       "desc": "Codes de connexion des joueurs",
-      "url": "/webman/3rdparty/trampoline/index.html",
-      "allUsers": false
+      "icon": "images/icon_{0}.png",
+      "allUsers": false,
+      "allowMultiInstance": false,
+      "appWindow": "SYNO.SDS.App.Trampoline.MainWindow"
+    },
+    "SYNO.SDS.App.Trampoline.MainWindow": {
+      "type": "lib",
+      "title": "Trampoline",
+      "icon": "images/icon_{0}.png"
     }
   }
 }

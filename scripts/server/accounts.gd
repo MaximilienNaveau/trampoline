@@ -59,6 +59,9 @@ var _by_key: Dictionary = {}
 # Lower-cased name -> {"hash", "until"}: the code that lets one more device
 # into that account (its SHA-256), and when it stops working.
 var _codes: Dictionary = {}
+# Lower-cased names just deleted, whose games the server still has to deal
+# with (see GameServer._forget_deleted).
+var _deleted: Array = []
 # {"day", "count"}: accounts created that day.
 var _new_today: Dictionary = {"day": "", "count": 0}
 
@@ -79,6 +82,7 @@ func _load() -> void:
 		_accounts = data.get("accounts", {})
 		_new_today = data.get("new_today", _new_today)
 		_codes = data.get("codes", {})
+		_deleted = data.get("deleted", [])
 	_by_key.clear()
 	for key in _accounts:
 		for key_hash in _key_hashes(_accounts[key]):
@@ -196,13 +200,42 @@ func is_revoked(name: String) -> bool:
 
 
 # Shuts `name`'s account out (its key is refused from now on; the name
-# stays taken). Returns false if there's no such account.
-func revoke(name: String) -> bool:
+# stays taken), or lets it in again (`revoked` false). Returns false if
+# there's no such account.
+func revoke(name: String, revoked := true) -> bool:
 	if not _accounts.has(name.to_lower()):
 		return false
-	_accounts[name.to_lower()]["revoked"] = true
+	_accounts[name.to_lower()]["revoked"] = revoked
 	_save()
 	return true
+
+
+# Deletes `name`'s account, for good: anyone may take the name again.
+# Returns false if there's no such account.
+func delete(name: String) -> bool:
+	var key := name.to_lower()
+	if not _accounts.has(key):
+		return false
+	_set_keys(key, [])
+	_accounts.erase(key)
+	_codes.erase(key)
+	for account in _accounts.values():
+		account["friends"].erase(key)
+		account["blocked"].erase(key)
+	_deleted.append(key)
+	_save()
+	return true
+
+
+# The lower-cased names deleted since `forget_deleted` was last called.
+func deleted() -> Array:
+	return _deleted
+
+
+# The deleted names' games are dealt with.
+func forget_deleted() -> void:
+	_deleted = []
+	_save()
 
 
 # Every account's name, sorted, with " (revoked)" after the shut-out ones.
@@ -377,6 +410,6 @@ func _save() -> void:
 	if file == null:
 		push_error("can't write " + _path)
 		return
-	file.store_string(JSON.stringify({"accounts": _accounts, "new_today": _new_today, "codes": _codes}))
+	file.store_string(JSON.stringify({"accounts": _accounts, "new_today": _new_today, "codes": _codes, "deleted": _deleted}))
 	file.close()
 	DirAccess.rename_absolute(_path + ".tmp", _path)
