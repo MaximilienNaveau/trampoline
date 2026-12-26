@@ -21,7 +21,8 @@ func _initialize() -> void:
 	_test_time_limit_finishes_the_round()
 	_test_time_limit_solo()
 	_test_tie_break_on_tiles_left()
-	_test_refill_at_turn_start()
+	_test_refill_at_turn_end()
+	_test_refill_at_turn_start_if_the_bag_was_short()
 	_test_discard()
 	_test_discard_then_place()
 	_test_place_tile_from_hand()
@@ -121,27 +122,36 @@ func _test_tie_break_on_tiles_left() -> void:
 	_check(session.winner_ids() == ([1] as Array[int]), "same score: fewer tiles left wins")
 
 
-# Each turn starts by topping the new current player's hand back up to the
-# limit — never beyond it, however many turns they've had.
-func _test_refill_at_turn_start() -> void:
+# A turn ends by topping the hand of the player who just played back up to
+# the limit — never beyond it — so they can think with their new letters
+# while the others play.
+func _test_refill_at_turn_end() -> void:
 	var session := GameSession.new(2, _dictionary)
 	session.end_turn()
+	_check(session.bag.hand(0).size() == 13, "a player who placed nothing still holds 13, no more")
 	_check(session.bag.hand(1).size() == 13, "player 1's first turn starts with exactly 13 tiles")
 	session.end_turn()
-	_check(session.bag.hand(0).size() == 13, "a player who placed nothing still holds 13, no more")
 
-	var word := "maison"
-	for i in range(word.length()):
-		var tile := Tile.new(word[i], "Z", true)
-		_give_hand_tile(session, 0, tile)
-		session.place_tile(4, i, tile)
+	for i in range(6):
+		var tile: Tile = session.bag.hand(0)[0]
+		session.bag.consume(0, tile)
+	_check(session.bag.hand(0).size() == 7, "sanity: 6 tiles played")
 	session.end_turn()
+	_check(session.turns.current_player_id() == 1, "player 1 is playing")
+	_check(session.bag.hand(0).size() == 13, "...and player 0 has drawn already")
+
+
+# A hand left short (the bag was empty, or a game saved before the draw
+# moved to the end of the turn) is still topped up as its turn starts.
+func _test_refill_at_turn_start_if_the_bag_was_short() -> void:
+	var session := GameSession.new(2, _dictionary)
+	session.bag.consume(1, session.bag.hand(1)[0])
 	session.end_turn()
-	_check(session.bag.hand(0).size() == 13, "after placing a word, the next turn refills to 13")
+	_check(session.bag.hand(1).size() == 13, "a short hand is filled as its turn starts")
 
 
-# Tiles marked during a turn go back to the bag when it ends, and the next
-# turn's refill replaces them.
+# Tiles marked during a turn go back to the bag when it ends, and others are
+# drawn at once to replace them.
 func _test_discard() -> void:
 	var session := GameSession.new(2, _dictionary)
 	var kept: Tile = session.bag.hand(0)[0]
@@ -163,14 +173,11 @@ func _test_discard() -> void:
 	)
 
 	session.end_turn()
-	_check(not session.bag.hand(0).has(given_back), "the marked tile left the hand at turn end")
-	_check(session.bag.hand(0).has(kept), "...the unmarked one stayed")
-	_check(session.bag.hand(0).size() == 12, "...and the hand isn't refilled until its next turn")
-	_check(session.bag.undrawn_tiles().has(given_back), "...the tile is back in the bag")
-	_check(session.bag.remaining_count() == bag_before + 1, "...one more tile in the bag")
-
-	session.end_turn()
-	_check(session.bag.hand(0).size() == 13, "the next turn refills the hand to 13")
+	# (Which tiles are drawn is random: the one given back may come out again.)
+	_check(session.bag.hand(0).has(kept), "the unmarked tile stayed in the hand")
+	_check(session.bag.hand(0).size() == 13, "...which is back to 13 at once")
+	_check(session.bag.remaining_count() == bag_before, "...as many tiles drawn as given back")
+	_check(session.marked_for_discard().is_empty(), "...and nothing is marked any more")
 
 
 # A tile marked and then placed isn't given back: it's on the board now.

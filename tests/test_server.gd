@@ -285,6 +285,10 @@ func _test_game_flow() -> void:
 	var actions := []
 	for i in range(word.size()):
 		actions.append({"type": "place", "row": 4, "col": i, "tile": word[i]})
+	# And one tile given back: her hand is one short until she draws.
+	var spare := rigged.pool.tiles.find(rigged.bag.hand(0).filter(
+		func(tile: Tile) -> bool: return not word.has(rigged.pool.tiles.find(tile)))[0])
+	actions.append({"type": "discard", "tile": spare, "marked": true})
 	var live := server.session(game)
 	TurnActions.apply(live, actions)
 	var expected := live.turn_points()
@@ -293,6 +297,7 @@ func _test_game_flow() -> void:
 	out = _send(server, alice, {"type": "submit_turn", "id": 28, "game": game, "actions": actions, "seconds": 9999})
 	var after := server.session(game)
 	_check(not _reply(out).has("error") and _told(out) == ["Bob"], "Alice's word is accepted; Bob is told")
+	_check(_reply(out)["game"]["hands"]["0"].size() == 13, "...and she sees her new tiles at once")
 	_check(expected > 0 and after.turns.player_score(0) == expected, "...worth what it's worth live (%d)" % expected)
 	_check(is_equal_approx(after.play_time, 30.0), "...the clock counts 30 s, not the 9999 claimed")
 	_check(after.turns.current_player_id() == 1, "...and it's Bob's turn")

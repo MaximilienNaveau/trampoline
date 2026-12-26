@@ -68,8 +68,8 @@ func _init(number_of_players: int, a_dictionary: FrenchDictionary = null) -> voi
 	dictionary = a_dictionary if a_dictionary != null else FrenchDictionary.new()
 
 	# Everyone is dealt a full hand up front, like a real board game — not
-	# just whoever happens to go first. Their first turn's refill then
-	# draws nothing, the hand being full already (see `_start_turn`).
+	# just whoever happens to go first. From then on, a hand is refilled as
+	# its player's turn ends (see `end_turn`).
 	for player_id in range(number_of_players):
 		turns.refill_hand(bag, player_id)
 	_note_turn_start()
@@ -156,9 +156,8 @@ func place_tile(row: int, col: int, tile: Tile) -> bool:
 
 # Marks `tile`, in the current player's hand, to be given back to the bag
 # when their turn ends (`marked` true), or changes their mind (false).
-# Their next turn then refills their hand with other tiles (see
-# `_start_turn`). Returns false and does nothing if the tile isn't in the
-# current player's hand.
+# Their hand is then refilled from the bag (see `end_turn`). Returns false
+# and does nothing if the tile isn't in the current player's hand.
 func set_marked_for_discard(tile: Tile, marked: bool) -> bool:
 	if not bag.hand(turns.current_player_id()).has(tile):
 		return false
@@ -306,7 +305,8 @@ func turn_bonuses() -> Array[int]:
 
 
 # Ends the current player's turn: adds what it earned (see `turn_points`)
-# and any bonuses just won to their score, marks the player finished if
+# and any bonuses just won to their score, refills their hand (so they can
+# think about their next move while the others play), marks them finished if
 # they're out of tiles for good, and starts the next turn if the game
 # isn't over.
 # Returns false and does nothing if `can_end_turn()` refuses.
@@ -321,12 +321,12 @@ func end_turn() -> bool:
 	points += scoring.claim_board_bonus(board)
 	turns.set_player_score(player_id, turns.player_score(player_id) + points)
 
-	# The tiles this player chose to give back go into the bag now; their
-	# hand is refilled at the start of their next turn, so the next player
-	# never sees the new tiles.
+	# The tiles this player chose to give back go into the bag, then their
+	# hand is filled back up from it.
 	for tile in _marked_for_discard:
 		bag.return_tile(player_id, tile)
 	_marked_for_discard.clear()
+	turns.refill_hand(bag, player_id)
 
 	if bag.hand(player_id).is_empty() and bag.remaining_count() == 0:
 		turns.set_player_finished(player_id, true)  # advances the turn on its own
@@ -344,6 +344,9 @@ func end_turn() -> bool:
 
 
 func _start_turn() -> void:
+	# The hand was filled as this player's last turn ended (see `end_turn`):
+	# this only draws if the bag was too short then and has tiles again, or
+	# in a game saved by a version that drew here (up to 5.2).
 	turns.refill_hand(bag, turns.current_player_id())
 	_note_turn_start()
 

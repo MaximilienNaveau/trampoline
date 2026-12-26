@@ -1,7 +1,7 @@
 # How many tiles a player may hold, keyed by number of players (see
 # doc/RULES.md's "Turns and draws"). The rules' first draw — 13 tiles for
 # 2 players, 12 for 3, 11 for 4 — is also the most a player ever holds:
-# each turn starts by refilling the hand back up to it from the shared
+# each turn ends by refilling the hand back up to it from the shared
 # bag, for as long as the bag has tiles. Solo play holds 9, one full word.
 class_name DrawPlan
 extends RefCounted
