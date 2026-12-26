@@ -459,6 +459,12 @@ func drag_box(at: Vector2) -> void:
 	_overlay.queue_redraw()
 
 
+# Drops the box being drawn; the selection stays as it was before it.
+func cancel_box() -> void:
+	_boxing = false
+	_overlay.queue_redraw()
+
+
 # Ends the box: the tiles under it become the selection. A tap (the
 # pointer barely moved) clears the selection instead.
 func end_box(board: Board) -> void:
