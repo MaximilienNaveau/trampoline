@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Trampoline : codes de connexion</title>
+<style>
+  body { font: 16px/1.5 sans-serif; max-width: 34rem; margin: 2rem auto; padding: 0 1rem; color: #222; background: #fff; }
+  h1 { font-size: 1.4rem; }
+  li { display: flex; justify-content: space-between; align-items: center; padding: .4rem 0; border-bottom: 1px solid #ddd; }
+  ul { padding: 0; }
+  button { font: inherit; padding: .3rem .8rem; }
+  #result { min-height: 3rem; font-size: 1.1rem; }
+  #result strong { font: bold 1.6rem monospace; user-select: all; }
+</style>
+</head>
+<body>
+<h1>Trampoline : rendre son compte à un joueur</h1>
+<p>Pour un joueur qui a perdu son seul appareil. Dans le jeu, sur le nouveau :
+Jouer en ligne, « J'ai déjà un compte », puis le code. Il marche une seule fois,
+pendant 24 heures. Donne-le seulement au joueur lui-même : il ouvre son compte.</p>
+<p id="result" role="status">Chargement…</p>
+<ul id="accounts"></ul>
+<script>
+const result = document.getElementById("result");
+let token = "";
+
+// Asks accounts.cgi (see there); throws what it answers when it refuses.
+async function ask(options) {
+  const reply = await fetch("accounts.cgi?SynoToken=" + encodeURIComponent(token),
+    { ...options, headers: { "X-Trampoline": "1", "X-SYNO-TOKEN": token } });
+  const [status, ...lines] = (await reply.text()).trim().split("\n");
+  if (!reply.ok || status !== "ok") throw new Error(reply.ok ? status : "Erreur " + reply.status);
+  return lines.join("\n");
+}
+
+async function makeCode(name, button) {
+  button.disabled = true;
+  result.textContent = "Création du code…";
+  try {
+    const code = document.createElement("strong");
+    code.textContent = await ask({ method: "POST", body: name });
+    result.replaceChildren("Code pour " + name + " : ", code);
+  } catch (error) {
+    result.textContent = error.message;
+  }
+  button.disabled = false;
+}
+
+async function start() {
+  try {
+    // DSM's token for this session, which it wants with each request.
+    token = (await (await fetch("/webman/login.cgi")).json()).SynoToken || "";
+    const names = (await ask({})).split("\n").filter(name => name);
+    result.textContent = names.length ? "" : "Aucun compte.";
+    for (const name of names) {
+      const row = document.createElement("li");
+      row.append(name);
+      // Shut out by the operator: a code would be of no use.
+      if (!name.endsWith(" (revoked)")) {
+        const button = document.createElement("button");
+        button.textContent = "Créer un code";
+        button.setAttribute("aria-label", "Créer un code pour " + name);
+        button.onclick = () => makeCode(name, button);
+        row.append(button);
+      }
+      document.getElementById("accounts").append(row);
+    }
+  } catch (error) {
+    result.textContent = error.message;
+  }
+}
+start();
+</script>
+</body>
+</html>

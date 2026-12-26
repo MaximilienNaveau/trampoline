@@ -50,6 +50,8 @@ godot4 --headless --path . res://scenes/server.tscn -- list --data DIR
 - `revoke` and `code` work while the server runs: they leave
   `accounts.json.changed` next to the accounts, which makes the server read
   them again before the next message.
+- On the NAS, DSM's menu has a page for `code` (see
+  [../nas/README.md](../nas/README.md)).
 - `--port` defaults to 47300.
 - `--data` defaults to `user://server`, which on Linux is
   `~/.local/share/godot/app_userdata/trampoline/server`.

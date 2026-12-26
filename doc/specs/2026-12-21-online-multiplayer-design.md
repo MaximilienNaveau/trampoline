@@ -43,7 +43,7 @@ a game can last days. **(Maximilien)**
 - Live spectating of a turn in progress.
 - Push notifications when the app is closed (Firebase is excluded anyway,
   see Constraints). The app learns it's your turn while it's open.
-- Invite links / deep links, QR codes, an admin page in DSM (not needed
+- Invite links / deep links, QR codes (not needed
   without operator invites).
 - Changing one's name.
 - "Rejouer" with the same players

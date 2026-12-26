@@ -1,0 +1,12 @@
+{
+  ".url": {
+    "com.trampoline.accounts": {
+      "type": "url",
+      "icon": "images/icon_{0}.png",
+      "title": "Trampoline",
+      "desc": "Codes de connexion des joueurs",
+      "url": "/webman/3rdparty/trampoline/index.html",
+      "allUsers": false
+    }
+  }
+}
