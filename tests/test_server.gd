@@ -37,6 +37,8 @@ func _initialize() -> void:
 	_remove_dir(_DIR)
 	_test_operator_while_running()
 	_remove_dir(_DIR)
+	_test_delete_account()
+	_remove_dir(_DIR)
 
 	if _failures == 0:
 		print("\nAll checks passed.")
@@ -262,6 +264,65 @@ func _test_operator_while_running() -> void:
 	_send(server, new_phone, {"type": "use_code", "id": 4, "key": _key(9), "code": code})
 	out = _send(server, new_phone, {"type": "hello", "id": 5, "protocol": 1, "key": _key(9)})
 	_check(_reply(out).get("name") == "Max", "the operator's code gives a lost account back")
+
+
+# The operator deletes Max, from another program: his games end, and
+# whoever takes his name next inherits nothing.
+func _test_delete_account() -> void:
+	var server := GameServer.new(_DIR, _dictionary)
+	server.clock = func() -> float: return _now
+	var clients := []
+	for i in range(3):
+		clients.append({})
+		_send(server, clients[i], {"type": "hello", "id": 1, "protocol": 1, "key": _key(i), "name": ["Max", "Zoé", "Léa"][i]})
+	for pair in [[0, "Zoé"], [0, "Léa"], [1, "Max"], [1, "Léa"]]:
+		_send(server, clients[pair[0]], {"type": "add_friend", "id": 2, "name": pair[1]})
+	var new_game := func(creator: int, players: Array) -> String:
+		return _reply(_send(server, clients[creator], {"type": "create_game", "id": 3, "players": players}))["game"]
+	var playing: String = new_game.call(0, ["Zoé"])
+	_send(server, clients[1], {"type": "accept_invitation", "id": 4, "game": playing})
+	var others: String = new_game.call(1, ["Léa"])
+	_send(server, clients[2], {"type": "accept_invitation", "id": 5, "game": others})
+	var his: String = new_game.call(0, ["Zoé", "Léa"])
+	var invited: String = new_game.call(1, ["Max", "Léa"])
+	_send(server, clients[2], {"type": "accept_invitation", "id": 6, "game": invited})
+	_send(server, clients[0], {"type": "put_save", "id": 7, "save": "a", "text": "x", "was": ""})
+
+	var operator := Accounts.new(_DIR.path_join("accounts.json"))
+	_check(not operator.delete("Nobody"), "nobody of that name: nothing to delete")
+	_check(operator.delete("max"), "the operator deletes Max")
+	operator.tell_server()
+	var games: Array = _reply(_send(server, clients[1], {"type": "list_games", "id": 8}))["games"]
+	var status := {}
+	for listed in games:
+		status[listed["game"]] = listed["status"]
+	_check(status.get(playing) == "finished", "the game he was playing is over")
+	_check(status.get(others) == "playing", "...the others' goes on")
+	_check(not status.has(his), "...the one he was starting is gone")
+	_check(status.get(invited) == "playing", "...the one waiting only for him starts without him")
+	_check(server.session(playing).player_names == ["Max (supprimé)", "Zoé"], "his name is marked in the game kept")
+	_check(server.accounts.friends_of("Zoé").size() == 1, "he's no one's friend any more")
+	var out := _send(server, clients[0], {"type": "list_games", "id": 9})
+	_check(_reply(out).get("error") == "unknown_key", "his device is out")
+
+	var new_max := {}
+	_send(server, new_max, {"type": "hello", "id": 1, "protocol": 1, "key": _key(9), "name": "Max"})
+	_check(_reply(_send(server, new_max, {"type": "list_games", "id": 10}))["games"].is_empty(), "a new Max sees none of his games")
+	var saves := {"type": "list_saves", "id": 11, "solved": []}
+	_check(_reply(_send(server, new_max, saves))["saves"].is_empty(), "...nor his saved games")
+	var restarted := GameServer.new(_DIR, _dictionary)
+	_check(restarted.accounts.find("Max") == "Max", "the new Max isn't deleted at the next start")
+
+	# Deleted while the server is stopped: dealt with as it starts.
+	operator = Accounts.new(_DIR.path_join("accounts.json"))
+	operator.delete("Léa")
+	restarted = GameServer.new(_DIR, _dictionary)
+	restarted.clock = func() -> float: return _now
+	_check(restarted._games[others]["online"]["status"] == "finished", "deleted while stopped: the game ends at the start")
+	operator = Accounts.new(_DIR.path_join("accounts.json"))
+	operator.revoke("Zoé")
+	operator.revoke("Zoé", false)
+	_check(not operator.is_revoked("Zoé"), "a revoked account can be let in again")
 
 
 func _test_game_flow() -> void:

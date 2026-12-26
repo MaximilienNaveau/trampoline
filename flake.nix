@@ -299,7 +299,7 @@
             # The package's own build number: raise it for each new
             # package of the same version, or DSM won't see an update
             # (tools/release.sh puts it back to 0001 for a new version).
-            build = "0005";
+            build = "0007";
           in
           pkgs.runCommand "trampoline-server-spk-${version}"
             {

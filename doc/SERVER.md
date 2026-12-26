@@ -46,6 +46,13 @@ godot4 --headless --path . res://scenes/server.tscn -- serve --port 47300 --data
 # Shut an account out (an offensive name, an abuser). The name stays taken.
 godot4 --headless --path . res://scenes/server.tscn -- revoke NAME --data DIR
 
+# Let it in again.
+godot4 --headless --path . res://scenes/server.tscn -- unrevoke NAME --data DIR
+
+# Delete an account and its backups, for good. Its games end for everyone;
+# the name can be taken again.
+godot4 --headless --path . res://scenes/server.tscn -- delete NAME --data DIR
+
 # A code for a player who lost their only device: 24 hours, once.
 godot4 --headless --path . res://scenes/server.tscn -- code NAME --data DIR
 
@@ -53,10 +60,10 @@ godot4 --headless --path . res://scenes/server.tscn -- code NAME --data DIR
 godot4 --headless --path . res://scenes/server.tscn -- list --data DIR
 ```
 
-- `revoke` and `code` work while the server runs: they leave
+- All of them work while the server runs: they leave
   `accounts.json.changed` next to the accounts, which makes the server read
   them again before the next message.
-- On the NAS, DSM's menu has a page for `code` (see
+- On the NAS, DSM's menu has a page for them (see
   [../nas/README.md](../nas/README.md)).
 - `--port` defaults to 47300.
 - `--data` defaults to `user://server`, which on Linux is
