@@ -42,6 +42,26 @@ static func show_faces(hand: Array[Tile], green: bool) -> void:
 			tile.set_showing_front(false)
 
 
+# Puts `hand` in the order of `old_hand`, each tile showing the face it
+# showed there — the same hand in the same game, rebuilt from scratch (see
+# online_play.gd), so its tiles are other objects: a tile is recognized by
+# its index in its pool. Tiles not in `old_hand` (just drawn) go last.
+static func keep_arrangement(
+	hand: Array[Tile], pool: TilePool, old_hand: Array[Tile], old_pool: TilePool
+) -> void:
+	# How many tiles are in their place so far, at the front of `hand`.
+	var placed := 0
+	for old_tile in old_hand:
+		var tile := pool.tiles[old_pool.tiles.find(old_tile)]
+		# Played or given back since: no longer in the hand.
+		if not hand.has(tile):
+			continue
+		tile.set_showing_front(old_tile.is_showing_front())
+		hand.erase(tile)
+		hand.insert(placed, tile)
+		placed += 1
+
+
 # What `sort` orders a tile by: the letter it shows — "~" for a blank,
 # which comes after "Z" in character order, putting blanks last. Also
 # used by how_to_play_view.gd to sort its pictures the same way.

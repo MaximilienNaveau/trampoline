@@ -252,7 +252,7 @@ open without polling. **(call)**
     locally first (same messages as today), then sends the turn. On
     success the turn-end animation plays and the board shows the new
     state; on refusal the reason is shown and the turn stays as it was.
-  - Not my turn: board and my hand shown read-only, with "Au tour de
+  - Not my turn: the board is read-only, my hand can be arranged, with "Au tour de
     <nickname>". When a `game_updated` arrives, the board refreshes and
     the recap of the turn just played is shown.
   - Game over: the existing end screen.

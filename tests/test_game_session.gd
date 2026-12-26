@@ -53,6 +53,7 @@ func _initialize() -> void:
 	_test_flip_tile_refuses_empty_cell()
 	_test_move_in_hand()
 	_test_sort_hand()
+	_test_keep_arrangement()
 	_test_show_hand_faces()
 	_test_reset_turn()
 	_test_scored_cells()
@@ -630,6 +631,22 @@ func _test_sort_hand() -> void:
 		hand[0].current_letter() == "A" and hand[1].current_letter() == "M" and hand[2] == blank,
 		"the hand sorts A to Z, blanks last"
 	)
+
+
+# The same game rebuilt (as online, on every update): the hand keeps the
+# order and faces its player gave it, the newly drawn tiles at the end.
+func _test_keep_arrangement() -> void:
+	var before := GameSession.new(1, _dictionary)
+	var after := GameSession.new(1, _dictionary)
+	# Tiles 0, 1, 2 in the old hand, arranged; 1 was played, 3 is new.
+	var old_hand: Array[Tile] = [before.pool.tiles[2], before.pool.tiles[1], before.pool.tiles[0]]
+	before.pool.tiles[0].flip()
+	var tiles := after.pool.tiles
+	var hand: Array[Tile] = [tiles[0], tiles[3], tiles[2]]
+	HandTiles.keep_arrangement(hand, after.pool, old_hand, before.pool)
+	_check(hand == ([tiles[2], tiles[0], tiles[3]] as Array[Tile]), "same order, new tiles last")
+	_check(not tiles[0].is_showing_front(), "...and the same faces")
+	_check(tiles[2].is_showing_front() and tiles[3].is_showing_front(), "...each its own")
 
 
 func _test_show_hand_faces() -> void:

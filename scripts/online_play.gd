@@ -41,6 +41,10 @@ var _update_missed := false
 # Game id -> the session as this device last showed it, to recap what the
 # others scored meanwhile (see `scored_since`). Kept while the app runs.
 var _last_seen := {}
+# Game id -> the session last on screen: how I arranged my hand in it is
+# kept when the game is rebuilt (see `show_game`), as the server doesn't
+# know. Kept while the app runs.
+var _arranged := {}
 
 
 func _ready() -> void:
@@ -79,6 +83,15 @@ func show_game(id: String, game_view: Dictionary) -> void:
 		return
 	game_id = id
 	view = game_view
+	# My hand as I arranged it, maybe while waiting for my turn.
+	var before: GameSession = _arranged.get(id)
+	if before != null:
+		var old_hand := before.bag.hand(my_id())
+		HandTiles.keep_arrangement(session.bag.hand(my_id()), session.pool, old_hand, before.pool)
+		# Noted again, so that "Recommencer" keeps the arrangement too.
+		var hand := session.bag.hand(session.turns.current_player_id())
+		session.turn_start = TurnStart.new(session.board, hand, session.dictionary)
+	_arranged[id] = session
 	_play_time = session.play_time
 	game_shown.emit(session)
 

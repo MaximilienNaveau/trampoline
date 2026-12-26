@@ -164,6 +164,8 @@ the implementation does:**
   (dragged into the "À rendre" tray beside the hand, in the game; dragged
   back out if they change their mind); when the turn ends those go back
   into the bag at random places, then the refill replaces them.
+- **Waiting players** can arrange, sort and flip the tiles of their own
+  hand online; the board stays read-only until their turn.
 - Since tiles return to the bag, the per-player totals in the table
   (58/39/29) no longer apply, nor does the 117th "starter" tile: drawing
   is only limited by what's left in the bag. A player is out of the game
