@@ -8,5 +8,5 @@ Every tile has two faces, a yellow one and a green one, with a different letter 
 • "Comment jouer": the rules as short animations
 • Complete French dictionary, works offline
 • Original music and sound effects
-• No ads, no tracking; online, the server keeps only your name, your friends and your games
+• No ads, no tracking; online, the server keeps only your name, your friends and your games (including a backup of those on your devices)
 • Free software (GPL-3.0)

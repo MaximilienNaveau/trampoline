@@ -34,6 +34,8 @@ const _GAME_REQUESTS := ["start_game", "get_game", "submit_turn", "end_game"]
 
 # The accounts and friends (see accounts.gd), in `<data_dir>/accounts.json`.
 var accounts: Accounts
+# The players' saved games (see backups.gd), in `<data_dir>/backups/`.
+var backups: Backups
 # The current time, in seconds since 1970. A `Callable` (a function kept in
 # a variable, like a C++ std::function) so tests can stand in another clock.
 var clock: Callable = Callable(Time, "get_unix_time_from_system")
@@ -50,6 +52,7 @@ var _online: Dictionary = {}
 # words with `dictionary`. Reads back every game already there.
 func _init(data_dir: String, dictionary: FrenchDictionary) -> void:
 	accounts = Accounts.new(data_dir.path_join("accounts.json"))
+	backups = Backups.new(data_dir.path_join("backups"))
 	_dictionary = dictionary
 	_games_dir = data_dir.path_join("games")
 	DirAccess.make_dir_recursive_absolute(_games_dir)
@@ -65,10 +68,12 @@ func _init(data_dir: String, dictionary: FrenchDictionary) -> void:
 # empty Dictionary at first; "hello" puts the player's name in it).
 # Returns what to send: `{"to": "client", "msg"}` for this connection —
 # with `"close": true` when it should be closed after — and `{"to_user":
-# name, "msg"}` for every open connection of that player.
+# name, "msg"}` for every other open connection of that player.
 func handle(client: Dictionary, request: Variant) -> Array[Dictionary]:
 	if not request is Dictionary:
 		return [_error(null, "bad_request")]
+	# The operator may have shut someone out or made a code meanwhile.
+	accounts.reload_if_changed()
 	var id = request.get("id")
 	var type = request.get("type")
 	# Checked before any comparison: in Godot 4, comparing a String with,
@@ -77,11 +82,27 @@ func handle(client: Dictionary, request: Variant) -> Array[Dictionary]:
 		return [_error(id, "bad_request")]
 	if type == "hello":
 		return _hello(client, request)
+	if type == "use_code":
+		return [_use_code(id, request)]
 	if not client.has("name"):
 		return [_error(id, "not_hello")]
 	var me: String = client["name"]
+	# Checked on every message, not only at hello: a device or an account
+	# may be shut out while connected.
+	if not accounts.has_device(me, client["key_hash"]):
+		return [_closing(_error(id, "unknown_key"))]
+	if accounts.is_revoked(me):
+		return [_closing(_error(id, "revoked"))]
 	var name = request.get("name")
 	match type:
+		"list_saves", "get_save", "put_save":
+			return [_backup(id, me, request)]
+		"create_code":
+			var code := accounts.create_code(me, clock.call(), Accounts.DEVICE_CODE_SECONDS)
+			return [_reply(id, {"code": code})]
+		"unlink_others":
+			accounts.unlink_others(me, client["key_hash"])
+			return [_reply(id, {})]
 		"list_friends":
 			return [_reply(id, {"friends": _list_friends(me), "blocked": accounts.blocked_by(me)})]
 		"add_friend":
@@ -175,8 +196,44 @@ func _hello(client: Dictionary, request: Dictionary) -> Array[Dictionary]:
 	if accounts.is_revoked(name):
 		return [_closing(_error(id, "revoked"))]
 	client["name"] = name
+	client["key_hash"] = key.sha256_text()
 	_online[name] = _online.get(name, 0) + 1
 	return [_reply(id, {"name": name, "protocol": PROTOCOL})]
+
+
+# My saved games (see backups.gd and the app's backup.gd):
+# "list_saves {solved}": their hashes by id, "" for a deleted one; also adds the
+# crosswords solved on this device to mine, and returns them all.
+# "get_save {save}": one game's text.
+# "put_save {save, text, was}": keeps a game, or deletes it (empty text).
+func _backup(id: Variant, me: String, request: Dictionary) -> Dictionary:
+	if request["type"] == "list_saves":
+		var solved = request.get("solved")
+		if not solved is Array:
+			return _error(id, "bad_request")
+		return _reply(id, {"saves": backups.list(me), "solved": backups.add_solved(me, solved)})
+	var save = request.get("save")
+	if not Backups.is_valid_id(save):
+		return _error(id, "bad_request")
+	if request["type"] == "get_save":
+		var kept := backups.text(me, save)
+		return _reply(id, {"text": kept}) if kept != "" else _error(id, "save_changed")
+	var text = request.get("text")
+	var was = request.get("was")
+	if not text is String or text.length() > Backups.MAX_LENGTH or not was is String:
+		return _error(id, "bad_request")
+	return _result(id, backups.put(me, save, text, was))
+
+
+# "use_code {key, code}": links the device to the account the code is for.
+# Sent instead of a name on a new device, or by one leaving its account;
+# the app then says hello (again) to come in.
+func _use_code(id: Variant, request: Dictionary) -> Dictionary:
+	var key = request.get("key")
+	var code = request.get("code")
+	if not Accounts.is_valid_key(key) or not code is String:
+		return _error(id, "bad_request")
+	return _result(id, "" if accounts.use_code(code, key, clock.call()) else "bad_code")
 
 
 # Forgets who `client` was, and counts their player online once fewer.
@@ -263,7 +320,7 @@ func _create_game(id: Variant, me: String, names: Variant) -> Array[Dictionary]:
 		"game": null,
 	}
 	_save(game_id)
-	return _and(_reply(id, {"game": game_id}), _tell_others(game_id, me))
+	return _and(_reply(id, {"game": game_id}), _tell_all(game_id))
 
 
 # "accept_invitation"/"decline_invitation {game}". Accepting makes me
@@ -280,7 +337,7 @@ func _answer_invitation(id: Variant, me: String, record: Dictionary, accept: boo
 			accounts.befriend(me, player)
 		online["players"].append(me)
 	# Told before `_settle`, which may delete the game.
-	var told := _tell_others(game_id, me)
+	var told := _tell_all(game_id)
 	_settle(record)
 	return _and(_reply(id, {}), told)
 
@@ -308,7 +365,7 @@ func _start_game(id: Variant, me: String, record: Dictionary) -> Array[Dictionar
 	if online["players"].size() < 2:
 		return [_error(id, "too_few_players")]
 	# The invitees still to answer are told too, before they're dropped.
-	var told := _tell_others(online["id"], me)
+	var told := _tell_all(online["id"])
 	online["invited"].clear()
 	_deal(record)
 	return _and(_reply(id, {}), told)
@@ -376,7 +433,7 @@ func _submit_turn(id: Variant, me: String, record: Dictionary, request: Dictiona
 		online["status"] = "finished"
 		online["finished_at"] = now
 	_touch(online["id"])
-	return _and(_reply(id, _view(record, me)), _tell_others(online["id"], me))
+	return _and(_reply(id, _view(record, me)), _tell_all(online["id"]))
 
 
 # "end_game {game}": any player stops the game for everyone. One still
@@ -385,7 +442,7 @@ func _submit_turn(id: Variant, me: String, record: Dictionary, request: Dictiona
 func _end_game(id: Variant, me: String, record: Dictionary) -> Array[Dictionary]:
 	var online: Dictionary = record["online"]
 	var game_id: String = online["id"]
-	var told := _tell_others(game_id, me)
+	var told := _tell_all(game_id)
 	if online["status"] == "waiting":
 		_delete(game_id)
 	elif online["status"] == "playing":
@@ -453,13 +510,14 @@ func _game_inviting(me: String, game_id: Variant) -> Dictionary:
 	return record if record["online"]["invited"].has(me) else {}
 
 
-# "game_updated" for every player and invitee of `game_id` but `me`.
-func _tell_others(game_id: String, me: String) -> Array[Dictionary]:
+# "game_updated" for every player and invitee of `game_id`. The player who
+# made the change too, for their other devices: server.gd leaves out the
+# connection the change came from.
+func _tell_all(game_id: String) -> Array[Dictionary]:
 	var messages: Array[Dictionary] = []
 	var online: Dictionary = _games[game_id]["online"]
 	for player in online["players"] + online["invited"]:
-		if player != me:
-			messages.append({"to_user": player, "msg": {"type": "game_updated", "game": game_id}})
+		messages.append({"to_user": player, "msg": {"type": "game_updated", "game": game_id}})
 	return messages
 
 

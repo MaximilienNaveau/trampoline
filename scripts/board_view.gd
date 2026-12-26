@@ -444,6 +444,12 @@ func shake_errors() -> void:
 			get_cell(cell.y, cell.x).shake()
 
 
+# Nothing is selected any more: the turn, or the game, is over.
+func clear_selection() -> void:
+	selection.clear()
+	_overlay.queue_redraw()
+
+
 # Starts the dotted box at `at`, in the grid's coordinates (which are
 # `_overlay`'s too): called by the empty cell just pressed (see
 # board_cell.gd's `_gui_input`).
@@ -456,6 +462,12 @@ func begin_box(at: Vector2) -> void:
 # Stretches the box to `at`, while the press lasts.
 func drag_box(at: Vector2) -> void:
 	_box_to = at
+	_overlay.queue_redraw()
+
+
+# Drops the box being drawn; the selection stays as it was before it.
+func cancel_box() -> void:
+	_boxing = false
 	_overlay.queue_redraw()
 
 

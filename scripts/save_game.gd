@@ -77,7 +77,7 @@ static func saved_games(dir := SAVES_DIR) -> Array[Dictionary]:
 
 
 # What the save at `path` holds, to show it without loading it: `{path,
-# time}` (when it was written, in seconds since 1970, UTC) plus, for a
+# time}` (when it was last played, in seconds since 1970, UTC) plus, for a
 # turn-based game (`kind` "game"), each player's entered name (maybe
 # empty) and score; for free play (`kind` "free_play"), its
 # `puzzle_index` (-1: no crossword). Empty if it can't be read.
@@ -87,7 +87,10 @@ static func summary(path: String) -> Dictionary:
 	var data = JSON.parse_string(FileAccess.get_file_as_string(path))
 	if not data is Dictionary:
 		return {}
-	var game := {"path": path, "time": FileAccess.get_modified_time(path)}
+	# Saves from before "saved_at": when the file was written. (Not good
+	# enough since: a game fetched from the server is written later.)
+	var time := int(data.get("saved_at", FileAccess.get_modified_time(path)))
+	var game := {"path": path, "time": time}
 	if data.has("turns"):
 		var names: Array[String] = []
 		var scores: Array[int] = []
@@ -136,11 +139,36 @@ static func mark_crossword_solved(puzzle_index: int, path := SOLVED_PATH) -> voi
 # via the OS rather than hardcoding); a plain absolute path works too.
 # Returns false if the file couldn't be opened for writing.
 static func save(session: GameSession, path: String) -> bool:
-	var file := FileAccess.open(path, FileAccess.WRITE)
+	return _write(to_data(session), path)
+
+
+# Writes a game's `data` to `path`, with the time in "saved_at" — unless
+# the file already holds that very game: just opening one changes neither
+# when it was last played nor its backup (see backup.gd).
+static func _write(data: Dictionary, path: String) -> bool:
+	# To text and back, so that both sides have JSON's floats; `==` then
+	# compares the contents, nested ones too.
+	var fresh = JSON.parse_string(JSON.stringify(data))
+	if FileAccess.file_exists(path):
+		var old = JSON.parse_string(FileAccess.get_file_as_string(path))
+		if old is Dictionary:
+			old.erase("saved_at")
+			if old == fresh:
+				return true
+	fresh["saved_at"] = int(Time.get_unix_time_from_system())
+	return write_text(JSON.stringify(fresh), path)
+
+
+# Writes `text` to `path`: to a temporary file first, then renamed over the
+# old one, so an app killed mid-write never leaves half a game. Returns
+# false if it couldn't be written.
+static func write_text(text: String, path: String) -> bool:
+	var file := FileAccess.open(path + ".tmp", FileAccess.WRITE)
 	if file == null:
 		return false
-	file.store_string(JSON.stringify(to_data(session)))
-	return true
+	var stored := file.store_string(text)
+	file.close()
+	return stored and DirAccess.rename_absolute(path + ".tmp", path) == OK
 
 
 # `session`'s entire state as plain data (what `save` writes, and what the
@@ -281,11 +309,7 @@ static func save_free_play(session: FreePlaySession, puzzle_index: int, path: St
 		"board": board_data,
 		"puzzle_index": puzzle_index,
 	}
-	var file := FileAccess.open(path, FileAccess.WRITE)
-	if file == null:
-		return false
-	file.store_string(JSON.stringify(data))
-	return true
+	return _write(data, path)
 
 
 # The free play written to `path` by `save_free_play` (which crossword it

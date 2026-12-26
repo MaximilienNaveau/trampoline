@@ -38,6 +38,8 @@ const _BUTTON_ROOM := 44.0
 # HandTools).
 const _HAND_BUTTONS := ["Trier", "Tout jaune", "Tout vert"]
 const _FINGER_RADIUS := 13.0
+# How far apart the two fingers scrolling the page are.
+const _FINGERS_APART := 60.0
 
 # Which card is showing.
 var _card_index := 0
@@ -62,6 +64,11 @@ var _hand_tiles: Array = []
 var _tray_tiles: Array = []
 # The buttons under the hand, by label (see `_HAND_BUTTONS`).
 var _hand_buttons := {}
+# The line above the board, the red frame and the menu page, once a step
+# has shown one (null before): see `_show_status`, `_frame_bad`, `_page`.
+var _status: Label
+var _bad_frame: Control
+var _menu_page: Control
 # The real tiles the current card's tiles are drawn from (see `_make_tile`).
 var _unused: Array[Tile] = []
 
@@ -72,6 +79,8 @@ var _unused: Array[Tile] = []
 # "Recommencer") stay on the stage for good, above it.
 var _card_layer := Control.new()
 var _finger := Control.new()
+# A second one beside it, only shown while they scroll the page together.
+var _second_finger := Control.new()
 var _top_button := Button.new()
 
 @onready var _caption: Label = $Layout/Caption
@@ -93,10 +102,14 @@ func _ready() -> void:
 	_stage.clip_contents = true
 	_card_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_stage.add_child(_card_layer)
-	_finger.draw.connect(_draw_finger)
-	_finger.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_finger.size = Vector2.ONE * 2 * _FINGER_RADIUS
-	_finger.pivot_offset = _finger.size / 2
+	for finger: Control in [_finger, _second_finger]:
+		finger.draw.connect(_draw_finger.bind(finger))
+		finger.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		finger.size = Vector2.ONE * 2 * _FINGER_RADIUS
+		finger.pivot_offset = finger.size / 2
+	# A child of the first one, so it follows it everywhere.
+	_finger.add_child(_second_finger)
+	_second_finger.position = Vector2(_FINGERS_APART, 0)
 	_top_button.theme_type_variation = &"PrimaryButton"
 	_top_button.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_top_button.focus_mode = Control.FOCUS_NONE
@@ -176,7 +189,12 @@ func _reset(card: Dictionary) -> void:
 	_hand_tiles.clear()
 	_tray_tiles.clear()
 	_hand_buttons.clear()
+	_status = null
+	_bad_frame = null
+	_menu_page = null
 	_card_layer.modulate.a = 1.0
+	_card_layer.position = Vector2.ZERO
+	_second_finger.hide()
 	_unused = TilePool.new().tiles
 	_top_button.text = _top_label(card)
 	_layout(card)
@@ -199,13 +217,15 @@ func _reset(card: Dictionary) -> void:
 func _layout(card: Dictionary) -> void:
 	var rows: int = card["rows"]
 	var has_hand: bool = card["hand"] != ""
-	var top := _BUTTON_ROOM if _top_label(card) != "" else 0.0
+	var has_status: bool = card["steps"].any(func(s): return s.has("status"))
+	var top := _BUTTON_ROOM if _top_label(card) != "" or has_status else 0.0
 	var width := _stage.size.x - 2 * _FRAME
 	var height := _stage.size.y - 2 * _FRAME - top
 	# With a hand, it takes one more row of cells plus the gap above it —
 	# and one more for the buttons under it, if any.
 	var below := (1 if has_hand else 0) + (1 if card.get("hand_buttons", false) else 0)
-	var height_rows := rows + below
+	# At least 1, so as not to divide by zero on a card with no board.
+	var height_rows := maxi(rows + below, 1)
 	var spare := _HAND_GAP if has_hand else 0.0
 	_cell = floorf(minf(minf(width / Board.COLUMNS, (height - spare) / height_rows), _MAX_CELL))
 	var board_size := Vector2(Board.COLUMNS, rows) * _cell
@@ -285,8 +305,12 @@ func _cell_tile_rect(row: int, col: int) -> Rect2:
 
 # The board and tray, drawn under the tiles (see `_ready`).
 func _draw_stage() -> void:
-	if _cell <= 0:
+	# No board on a card of menu pages.
+	if _cell <= 0 or _board_rect.size.y <= 0:
 		return
+	# The board slides with its tiles when the page scrolls: from here on,
+	# everything is drawn that much further.
+	_stage.draw_set_transform(_card_layer.position)
 	# The painted wood, frame included, then a hole for every cell.
 	_stage.draw_texture_rect_region(_PAINT, _board_rect.grow(_FRAME), _PAINT_REGION)
 	for row in range(roundi(_board_rect.size.y / _cell)):
@@ -309,11 +333,11 @@ func _draw_stage() -> void:
 			)
 
 
-# The fingertip: a translucent disc with an ink outline.
-func _draw_finger() -> void:
-	var center := _finger.size / 2
-	_finger.draw_circle(center, _FINGER_RADIUS, _FINGER_COLOR)
-	_finger.draw_arc(center, _FINGER_RADIUS, 0, TAU, 32, _INK, 2, true)
+# A fingertip: a translucent disc with an ink outline.
+func _draw_finger(finger: Control) -> void:
+	var center := finger.size / 2
+	finger.draw_circle(center, _FINGER_RADIUS, _FINGER_COLOR)
+	finger.draw_arc(center, _FINGER_RADIUS, 0, TAU, 32, _INK, 2, true)
 
 
 # Runs one step (see how_to_play_cards.gd for the list). Returns false if
@@ -343,6 +367,17 @@ func _do(step: Dictionary, card: Dictionary, run: int) -> bool:
 		still_playing = await _tap_hand_button(step["button"], run)
 	elif step.has("reset"):
 		still_playing = await _reset_turn(card, run)
+	elif step.has("tap_hand"):
+		still_playing = await _tap_hand(step["tap_hand"], run)
+	elif step.has("status"):
+		_show_status(step["status"])
+		still_playing = await _pause(0.4, run)
+	elif step.has("bad"):
+		_frame_bad(step["bad"])
+	elif step.has("scroll"):
+		still_playing = await _scroll(step["scroll"], run)
+	elif step.has("page"):
+		still_playing = await _page(step, run)
 	return still_playing
 
 
@@ -414,6 +449,11 @@ func _make_tile(letter: String, back: String = "") -> Tile:
 	var upper := letter.to_upper()
 	if back != "":
 		return Tile.new(upper, back, true)
+	if letter == "-":
+		# A tile showing its blank face (see tile.gd).
+		var blank := Tile.new("E", "", true)
+		blank.flip()
+		return blank
 	for tile in _unused:
 		var matches := (
 			tile.back_letter() == upper and tile.back_is_green()
@@ -518,6 +558,19 @@ func _tap(at: Array, run: int) -> bool:
 	_board_tiles[key] = flipped
 	_release()
 	return await _pause(0.15, run)
+
+
+# The finger taps hand tile `index`, which flips.
+func _tap_hand(index: int, run: int) -> bool:
+	var node: Control = _hand_tiles[index]
+	if not await _press_at(node.position + node.size / 2, run):
+		return false
+	var flipped: Control = await _flip(node, run)
+	if flipped == null:
+		return false
+	_hand_tiles[index] = flipped
+	_release()
+	return await _pause(0.3, run)
 
 
 # Turns `node`'s tile over: it narrows to a sliver, turns to its other
@@ -775,3 +828,105 @@ func _reset_turn(card: Dictionary, run: int) -> bool:
 		if step.has("word") and not await _place_word(step, run):
 			return false
 	return await _pause(0.3, run)
+
+
+# Writes `text` above the board, in place of the last one.
+func _show_status(text: String) -> void:
+	if _status == null:
+		_status = Label.new()
+		_card_layer.add_child(_status)
+	_status.text = text
+	_status.position = Vector2(_board_rect.position.x, _board_rect.position.y - _BUTTON_ROOM)
+
+
+# Frames `cells` = [row, col, how many] in red, as the game does with what
+# stops the turn from ending (see board_view.gd's `refresh`); [] takes the
+# frame away.
+func _frame_bad(cells: Array) -> void:
+	if _bad_frame != null:
+		_bad_frame.queue_free()
+		_bad_frame = null
+	if cells.is_empty():
+		return
+	# A Panel draws the box its "panel" style describes: here a border only.
+	var style := StyleBoxFlat.new()
+	style.draw_center = false
+	style.border_color = _LOSS_COLOR
+	style.set_border_width_all(3)
+	_bad_frame = Panel.new()
+	_bad_frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_bad_frame.add_theme_stylebox_override("panel", style)
+	_bad_frame.position = _board_rect.position + Vector2(cells[1], cells[0]) * _cell
+	_bad_frame.size = Vector2(cells[2], 1) * _cell
+	_card_layer.add_child(_bad_frame)
+
+
+# Two fingers slide the page by `rows` rows (negative: up), the board and
+# its tiles following (see drag_steady_scroll.gd).
+func _scroll(rows: int, run: int) -> bool:
+	var distance := rows * _cell
+	# They start on the side they slide away from, mid-board across.
+	var start := _stage.size / 2 - Vector2(_FINGERS_APART / 2, distance / 2)
+	_second_finger.show()
+	if not await _press_at(start, run):
+		return false
+	var tween := _tween().set_parallel()
+	tween.tween_property(_finger, "position:y", _finger.position.y + distance, 0.7)
+	tween.tween_property(_card_layer, "position:y", _card_layer.position.y + distance, 0.7)
+	# The board is painted by the stage (see `_draw_stage`): again at every
+	# step of the slide. `tween_method` calls a function all along a tween.
+	tween.tween_method(func(_t: float) -> void: _stage.queue_redraw(), 0.0, 1.0, 0.7)
+	if not await _pause(0.75, run):
+		return false
+	_release()
+	_second_finger.hide()
+	return true
+
+
+# Shows a menu page (see how_to_play_cards.gd's "page" step) in place of
+# the last one, then taps its "press" button, if any.
+func _page(step: Dictionary, run: int) -> bool:
+	var old := _menu_page
+	# A VBoxContainer stacks its children from top to bottom.
+	var page := VBoxContainer.new()
+	page.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	page.add_theme_constant_override("separation", 12)
+	page.custom_minimum_size.x = minf(_stage.size.x, 280.0)
+	for line: String in step["page"]:
+		var label := Label.new()
+		label.text = line
+		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		page.add_child(label)
+	var pressed: Button = null
+	for text: String in step.get("buttons", []):
+		var button := Button.new()
+		button.text = text
+		# Only a picture: the finger "taps" it below.
+		button.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		button.focus_mode = Control.FOCUS_NONE
+		page.add_child(button)
+		if text == step.get("press", ""):
+			pressed = button
+	_menu_page = page
+	page.modulate.a = 0.0
+	_card_layer.add_child(page)
+	page.reset_size()
+	page.position = (_stage.size - page.size) / 2
+	# The old page fades out as the new one fades in.
+	var tween := _tween().set_parallel()
+	tween.tween_property(page, "modulate:a", 1.0, 0.2)
+	if old != null:
+		tween.tween_property(old, "modulate:a", 0.0, 0.2)
+	if not await _pause(0.5, run):
+		return false
+	if old != null:
+		old.queue_free()
+	if pressed == null:
+		return true
+	var center := page.position + pressed.position + pressed.size / 2
+	if not await _press_at(center, run):
+		return false
+	pressed.pivot_offset = pressed.size / 2
+	_tween().tween_property(pressed, "scale", Vector2.ONE * 0.92, 0.08)
+	_release()
+	return await _pause(0.25, run)

@@ -701,6 +701,7 @@ func _on_end_turn_pressed() -> void:
 	# until the next player presses "C'est moi !".
 	_input_blocker.visible = true
 	_input_blocker.grab_focus()
+	_board_view.clear_selection()
 	# Online, the server replays the turn's actions and ends it (see
 	# TurnActions). Its answer is the game's new state, or why it refused
 	# (`_online.failed`; it then shows the game as the server has it).
@@ -875,17 +876,17 @@ func _refresh_views() -> void:
 	# Also re-checked here, not only on PlayArea moving: starting or
 	# leaving a turn-based game changes whether the hand needs room.
 	_update_board_height_budget()
-	# Online, while someone else plays, the board, hand, tray and hand
-	# tools ignore the mouse (touches included) and the keyboard focus:
+	# Online, while someone else plays, the board and the tray ignore the
+	# mouse (touches included) and the keyboard focus; my hand stays mine to
+	# arrange, sort and flip, to prepare my next move.
 	# `*_behavior_recursive` switches it off for a node and every node
 	# under it at once (a Godot 4.5+ property; INHERITED undoes it).
 	var play := _can_play()
-	_play_area.mouse_behavior_recursive = (
-		MOUSE_BEHAVIOR_INHERITED if play else MOUSE_BEHAVIOR_DISABLED
-	)
-	_play_area.focus_behavior_recursive = (
-		FOCUS_BEHAVIOR_INHERITED if play else FOCUS_BEHAVIOR_DISABLED
-	)
+	var mouse := MOUSE_BEHAVIOR_INHERITED if play else MOUSE_BEHAVIOR_DISABLED
+	var focus := FOCUS_BEHAVIOR_INHERITED if play else FOCUS_BEHAVIOR_DISABLED
+	for area: Control in [_board_view, _discard_tray]:
+		area.mouse_behavior_recursive = mouse
+		area.focus_behavior_recursive = focus
 	# Only a turn-based game is timed; free play has no time limit.
 	_game_clock.session = null if _is_free_play() else _session
 	if _is_free_play():
@@ -961,6 +962,7 @@ func _all_player_names() -> Array[String]:
 func _return_to_start_menu() -> void:
 	_start_card.show_menu()
 	_box_lid.close()
+	_board_view.clear_selection()
 	_board_view.visible = false
 	_hand_view.visible = false
 	_end_turn_button.visible = false

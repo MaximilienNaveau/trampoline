@@ -21,7 +21,8 @@ func _initialize() -> void:
 	_test_time_limit_finishes_the_round()
 	_test_time_limit_solo()
 	_test_tie_break_on_tiles_left()
-	_test_refill_at_turn_start()
+	_test_refill_at_turn_end()
+	_test_refill_at_turn_start_if_the_bag_was_short()
 	_test_discard()
 	_test_discard_then_place()
 	_test_place_tile_from_hand()
@@ -42,6 +43,7 @@ func _initialize() -> void:
 	_test_remove_earlier_blank_needs_no_refill()
 	_test_remove_tile_allows_middle_of_this_turns_word()
 	_test_place_tile_on_a_tile_swaps()
+	_test_swaps_on_other_rows_then_a_new_word()
 	_test_move_tile()
 	_test_move_tile_onto_a_tile_swaps()
 	_test_move_tile_to_a_different_row_is_flagged_invalid()
@@ -52,6 +54,7 @@ func _initialize() -> void:
 	_test_flip_tile_refuses_empty_cell()
 	_test_move_in_hand()
 	_test_sort_hand()
+	_test_keep_arrangement()
 	_test_show_hand_faces()
 	_test_reset_turn()
 	_test_scored_cells()
@@ -121,27 +124,36 @@ func _test_tie_break_on_tiles_left() -> void:
 	_check(session.winner_ids() == ([1] as Array[int]), "same score: fewer tiles left wins")
 
 
-# Each turn starts by topping the new current player's hand back up to the
-# limit — never beyond it, however many turns they've had.
-func _test_refill_at_turn_start() -> void:
+# A turn ends by topping the hand of the player who just played back up to
+# the limit — never beyond it — so they can think with their new letters
+# while the others play.
+func _test_refill_at_turn_end() -> void:
 	var session := GameSession.new(2, _dictionary)
 	session.end_turn()
+	_check(session.bag.hand(0).size() == 13, "a player who placed nothing still holds 13, no more")
 	_check(session.bag.hand(1).size() == 13, "player 1's first turn starts with exactly 13 tiles")
 	session.end_turn()
-	_check(session.bag.hand(0).size() == 13, "a player who placed nothing still holds 13, no more")
 
-	var word := "maison"
-	for i in range(word.length()):
-		var tile := Tile.new(word[i], "Z", true)
-		_give_hand_tile(session, 0, tile)
-		session.place_tile(4, i, tile)
+	for i in range(6):
+		var tile: Tile = session.bag.hand(0)[0]
+		session.bag.consume(0, tile)
+	_check(session.bag.hand(0).size() == 7, "sanity: 6 tiles played")
 	session.end_turn()
+	_check(session.turns.current_player_id() == 1, "player 1 is playing")
+	_check(session.bag.hand(0).size() == 13, "...and player 0 has drawn already")
+
+
+# A hand left short (the bag was empty, or a game saved before the draw
+# moved to the end of the turn) is still topped up as its turn starts.
+func _test_refill_at_turn_start_if_the_bag_was_short() -> void:
+	var session := GameSession.new(2, _dictionary)
+	session.bag.consume(1, session.bag.hand(1)[0])
 	session.end_turn()
-	_check(session.bag.hand(0).size() == 13, "after placing a word, the next turn refills to 13")
+	_check(session.bag.hand(1).size() == 13, "a short hand is filled as its turn starts")
 
 
-# Tiles marked during a turn go back to the bag when it ends, and the next
-# turn's refill replaces them.
+# Tiles marked during a turn go back to the bag when it ends, and others are
+# drawn at once to replace them.
 func _test_discard() -> void:
 	var session := GameSession.new(2, _dictionary)
 	var kept: Tile = session.bag.hand(0)[0]
@@ -163,14 +175,11 @@ func _test_discard() -> void:
 	)
 
 	session.end_turn()
-	_check(not session.bag.hand(0).has(given_back), "the marked tile left the hand at turn end")
-	_check(session.bag.hand(0).has(kept), "...the unmarked one stayed")
-	_check(session.bag.hand(0).size() == 12, "...and the hand isn't refilled until its next turn")
-	_check(session.bag.undrawn_tiles().has(given_back), "...the tile is back in the bag")
-	_check(session.bag.remaining_count() == bag_before + 1, "...one more tile in the bag")
-
-	session.end_turn()
-	_check(session.bag.hand(0).size() == 13, "the next turn refills the hand to 13")
+	# (Which tiles are drawn is random: the one given back may come out again.)
+	_check(session.bag.hand(0).has(kept), "the unmarked tile stayed in the hand")
+	_check(session.bag.hand(0).size() == 13, "...which is back to 13 at once")
+	_check(session.bag.remaining_count() == bag_before, "...as many tiles drawn as given back")
+	_check(session.marked_for_discard().is_empty(), "...and nothing is marked any more")
 
 
 # A tile marked and then placed isn't given back: it's on the board now.
@@ -483,6 +492,56 @@ func _test_place_tile_on_a_tile_swaps() -> void:
 	_check(session.can_end_turn(), "...and the turn can end")
 
 
+# The 2015 rules' "échanger des lettres entre tirage et lettres posées", then
+# placing on one line: green letters of two words swapped for the same
+# letters in yellow (+5 each), then a new word on a third row.
+func _test_swaps_on_other_rows_then_a_new_word() -> void:
+	var session := GameSession.new(2, _dictionary)
+	_play_word(session, 0, 0, "PAR")
+	_play_word(session, 1, 0, "TOUT")
+	# Turn a letter of each word green: same letter, on a tile's back.
+	for cell: Vector2i in [Vector2i(1, 0), Vector2i(1, 1)]:
+		var letter := session.board.remove(cell.y, cell.x).current_letter()
+		var green := Tile.new("Z", letter, true)
+		green.flip()
+		session.board.place(cell.y, cell.x, green)
+	session.end_turn()  # a pass, so the next turn starts from there
+	var player := session.turns.current_player_id()
+	for swap: Array in [[0, "A"], [1, "O"]]:
+		var yellow := Tile.new(swap[1], "Z", true)
+		_give_hand_tile(session, player, yellow)
+		session.place_tile(swap[0], 1, yellow)
+	_check(session.turn_points() == 10, "two green letters swapped for yellow ones: +5 each")
+	_check(session.invalid_cells().is_empty(), "swaps on two rows are legal")
+	_check(session.can_end_turn(), "...so the turn can end")
+	for i in range(4):
+		var tile := Tile.new("CHAT"[i], "Z", true)
+		_give_hand_tile(session, player, tile)
+		session.place_tile(2, i, tile)
+	_check(session.invalid_cells().is_empty(), "...even with a new word on a third row")
+	_check(session.can_end_turn(), "...and the turn can still end")
+	# A swap must leave a real word: PAR turned into PXR blocks the turn,
+	# though the new word, on another row, is fine.
+	var wrong := Tile.new("X", "Z", true)
+	_give_hand_tile(session, player, wrong)
+	var swapped_out := session.board.tile_at(0, 1)
+	session.place_tile(0, 1, wrong)
+	_check(not session.can_end_turn(), "a swap leaving a word meaningless blocks the turn")
+	_check(not session.end_turn(), "...ending it is refused")
+	var invalid := session.invalid_words()
+	_check(invalid.size() == 1 and invalid[0]["word"] == "PXR", "...and PXR is the word named")
+	# Swapped for another letter that makes a real word: PUR.
+	var other := Tile.new("U", "Z", true)
+	_give_hand_tile(session, player, other)
+	session.place_tile(0, 1, other)
+	_check(session.can_end_turn(), "a swap making another real word (PUR) is fine")
+	session.place_tile(0, 1, swapped_out)
+	var extra := Tile.new("S", "Z", true)
+	_give_hand_tile(session, player, extra)
+	session.place_tile(3, 0, extra)
+	_check(session.invalid_cells().size() == 5, "new letters on two rows: only those are framed")
+
+
 func _test_move_tile() -> void:
 	var session := GameSession.new(1, _dictionary)
 	var tile := Tile.new("S", "Z", true)
@@ -623,6 +682,22 @@ func _test_sort_hand() -> void:
 		hand[0].current_letter() == "A" and hand[1].current_letter() == "M" and hand[2] == blank,
 		"the hand sorts A to Z, blanks last"
 	)
+
+
+# The same game rebuilt (as online, on every update): the hand keeps the
+# order and faces its player gave it, the newly drawn tiles at the end.
+func _test_keep_arrangement() -> void:
+	var before := GameSession.new(1, _dictionary)
+	var after := GameSession.new(1, _dictionary)
+	# Tiles 0, 1, 2 in the old hand, arranged; 1 was played, 3 is new.
+	var old_hand: Array[Tile] = [before.pool.tiles[2], before.pool.tiles[1], before.pool.tiles[0]]
+	before.pool.tiles[0].flip()
+	var tiles := after.pool.tiles
+	var hand: Array[Tile] = [tiles[0], tiles[3], tiles[2]]
+	HandTiles.keep_arrangement(hand, after.pool, old_hand, before.pool)
+	_check(hand == ([tiles[2], tiles[0], tiles[3]] as Array[Tile]), "same order, new tiles last")
+	_check(not tiles[0].is_showing_front(), "...and the same faces")
+	_check(tiles[2].is_showing_front() and tiles[3].is_showing_front(), "...each its own")
 
 
 func _test_show_hand_faces() -> void:

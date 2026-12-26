@@ -4,6 +4,7 @@ extends SceneTree
 
 const _DIR := "user://test_online_client"
 const _SETTINGS := "user://test_online_client_a.json"
+const _SETTINGS_C := "user://test_online_client_c.json"
 const _SETTINGS_B := "user://test_online_client_b.json"
 const _ServerNode := preload("res://scripts/server/server.gd")
 
@@ -41,13 +42,14 @@ func _initialize() -> void:
 	await _test_connect_twice_while_connecting()
 	await _test_request_reply()
 	await _test_push()
+	await _test_second_device()
 	await _test_unreachable_server()
 	await _test_timeout_then_reconnect()
 	await _test_ipv6_first()
 
 	_pump.free()
 	_server_node.free()
-	for path in [_SETTINGS, _SETTINGS_B]:
+	for path in [_SETTINGS, _SETTINGS_B, _SETTINGS_C]:
 		DirAccess.remove_absolute(path)
 	for file in DirAccess.get_files_at(_DIR):
 		DirAccess.remove_absolute(_DIR.path_join(file))
@@ -145,6 +147,30 @@ func _test_push() -> void:
 	_check(pushed.size() > 0, "the invited player's client gets game_updated")
 	a.queue_free()
 	b.queue_free()
+
+
+# A second device comes in with a code from the first, and hears about
+# what the first one does.
+func _test_second_device() -> void:
+	var phone := _client(_SETTINGS)
+	var laptop := _client(_SETTINGS_C)
+	await phone.connect_as()
+	_check(await laptop.use_code("AAAAA-AAAAA") == "bad_code", "a wrong code: bad_code")
+	_check(await laptop.connect_as() == "unknown_key", "...and still no account")
+	var code: String = (await phone.request("create_code"))["code"]
+	_check(await laptop.use_code(code) == "", "the first device's code: in")
+	_check(laptop.saved_name() == "Zoé", "...under the same name")
+	var told_phone := []
+	var told_laptop := []
+	phone.game_updated.connect(told_phone.append)
+	laptop.game_updated.connect(told_laptop.append)
+	await phone.request("create_game", {"players": ["Bob"]})
+	for i in range(30):
+		await process_frame
+	_check(told_laptop.size() == 1, "the phone makes a game: the laptop is told")
+	_check(told_phone.is_empty(), "...the phone itself isn't")
+	phone.queue_free()
+	laptop.queue_free()
 
 
 func _test_unreachable_server() -> void:

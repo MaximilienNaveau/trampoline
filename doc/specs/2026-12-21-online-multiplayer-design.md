@@ -43,12 +43,13 @@ a game can last days. **(Maximilien)**
 - Live spectating of a turn in progress.
 - Push notifications when the app is closed (Firebase is excluded anyway,
   see Constraints). The app learns it's your turn while it's open.
-- Invite links / deep links, QR codes, an admin page in DSM (not needed
+- Invite links / deep links, QR codes (not needed
   without operator invites).
 - Changing one's name.
-- Moving your games to another device, "Rejouer" with the same players
+- "Rejouer" with the same players
   online, chat.
-- Online free play / crosswords: those stay local.
+- Online free play / crosswords: those stay local (backed up on the
+  server since 2026-12-26, like the other games saved on the device).
 
 ## Anti-goals (would make it a failure even if it works)
 
@@ -161,7 +162,13 @@ a game can last days. **(Maximilien)**
 - On first use of online play, the app makes a random 32-byte key (64
   hex characters, `Crypto.generate_random_bytes`), keeps it in `user://`,
   and asks for a name. The key is the account; the server keeps only its
-  SHA-256 hash. Losing the device loses the account (accepted).
+  SHA-256 hash.
+- **Several devices (2026-12-26)**: each has its own key. One already in
+  shows a code (10 minutes, once) to type on the new one; a player who
+  lost their only device gets one from the operator (24 hours, once), made
+  on a page in DSM. **(Maximilien)** At most 5 devices; a device
+  can shut the others out. The protocol number stays 1: older apps work
+  as before. **(call)**
 - **Names**: 2 to 20 letters (accents included), digits, spaces or
   dashes, starting and ending with a letter or digit; unique regardless of
   case ("Max" and "max" are the same name). Never changed. **(call)**
@@ -197,6 +204,12 @@ refused. **(call — exact field names left to the builder)**
 | Request | Reply |
 |---|---|
 | `hello {protocol, key, name?}` | `ok {name}`; `update_required`; `unknown_key` (no account: send again with a name); `bad_name`, `name_taken`, `too_many_accounts` (creating one); `revoked` |
+| `use_code {key, code}` (before or after `hello`) | ok: this device's key is now the code's account's, say `hello` (again); `bad_code` |
+| `create_code` | `code`, for one more device; replaces the one before |
+| `unlink_others` | ok: only this device is left |
+| `list_saves {solved}` | my saved games' hashes by id ("" once deleted), and the crosswords solved on any of my devices, `solved` included |
+| `get_save {save}` | its `text`; `save_changed` (gone meanwhile) |
+| `put_save {save, text, was}` | ok (empty `text`: deleted); `save_changed` (no longer the version whose hash is `was`), `too_many_saves` |
 | `list_friends` | my friends: name, mutual, online (if mutual); and `blocked`: the names I blocked |
 | `add_friend {name}` / `remove_friend {name}` | ok, `unknown_name`, `too_many_adds` |
 | `block {name}` / `unblock {name}` | ok, `unknown_name` |
@@ -252,7 +265,7 @@ open without polling. **(call)**
     locally first (same messages as today), then sends the turn. On
     success the turn-end animation plays and the board shows the new
     state; on refusal the reason is shown and the turn stays as it was.
-  - Not my turn: board and my hand shown read-only, with "Au tour de
+  - Not my turn: the board is read-only, my hand can be arranged, with "Au tour de
     <nickname>". When a `game_updated` arrives, the board refreshes and
     the recap of the turn just played is shown.
   - Game over: the existing end screen.

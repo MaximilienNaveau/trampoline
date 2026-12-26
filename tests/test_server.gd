@@ -33,6 +33,10 @@ func _initialize() -> void:
 	_remove_dir(_DIR)
 	_test_blocked_listed()
 	_remove_dir(_DIR)
+	_test_devices()
+	_remove_dir(_DIR)
+	_test_operator_while_running()
+	_remove_dir(_DIR)
 
 	if _failures == 0:
 		print("\nAll checks passed.")
@@ -173,6 +177,93 @@ func _test_blocked_listed() -> void:
 	_check(reply["blocked"] == [], "unblocked: not listed any more")
 
 
+# One account on several devices: linked with a one-time code.
+func _test_devices() -> void:
+	var server := GameServer.new(_DIR, _dictionary)
+	server.clock = func() -> float: return _now
+	var phone := {}
+	_send(server, phone, {"type": "hello", "id": 1, "protocol": 1, "key": _key(0), "name": "Max"})
+	var code: String = _reply(_send(server, phone, {"type": "create_code", "id": 2}))["code"]
+	_check(code.length() == 11 and code[5] == "-", "a code like K7QF2-MXD4P (%s)" % code)
+	var file := _DIR.path_join("accounts.json")
+	_check(not FileAccess.get_file_as_string(file).contains(code.replace("-", "")), "...not stored as it is")
+
+	var laptop := {}
+	var use := {"type": "use_code", "id": 3, "key": _key(1), "code": "AAAAA-AAAAA"}
+	_check(_reply(_send(server, laptop, use)).get("error") == "bad_code", "a wrong code: refused")
+	for bad in [5, null, {}]:
+		use["code"] = bad
+		_check(_reply(_send(server, laptop, use)).get("error") == "bad_request", "a code that isn't text: refused")
+	# Typed in lower case, with spaces for the dash.
+	use["code"] = " " + code.to_lower().replace("-", " ")
+	_check(not _reply(_send(server, laptop, use)).has("error"), "the code links the laptop, however it's typed")
+	var hello := {"type": "hello", "id": 4, "protocol": 1, "key": _key(1)}
+	_check(_reply(_send(server, laptop, hello)).get("name") == "Max", "...which is now Max too")
+	use["key"] = _key(2)
+	_check(_reply(_send(server, {}, use)).get("error") == "bad_code", "the code works once")
+	_check(Accounts.new(file).name_for_key(_key(1)) == "Max", "the link is saved")
+
+	code = _reply(_send(server, phone, {"type": "create_code", "id": 5}))["code"]
+	var newer: String = _reply(_send(server, phone, {"type": "create_code", "id": 6}))["code"]
+	use["code"] = code
+	_check(_reply(_send(server, {}, use)).get("error") == "bad_code", "a newer code cancels the one before")
+	_now += Accounts.DEVICE_CODE_SECONDS + 1
+	use["code"] = newer
+	_check(_reply(_send(server, {}, use)).get("error") == "bad_code", "a code dies after 10 minutes")
+
+	# A device that already had an account leaves it for the code's.
+	var tablet := {}
+	_send(server, tablet, {"type": "hello", "id": 7, "protocol": 1, "key": _key(3), "name": "Other"})
+	use = {"type": "use_code", "id": 8, "key": _key(3)}
+	use["code"] = _reply(_send(server, phone, {"type": "create_code", "id": 9}))["code"]
+	_send(server, tablet, use)
+	hello["key"] = _key(3)
+	_check(_reply(_send(server, tablet, hello)).get("name") == "Max", "a device with an account moves to the code's")
+	_check(server.accounts.find("Other") == "Other", "...the account it left still exists")
+
+	# Shutting the others out: at once, even those connected.
+	_send(server, laptop, {"type": "unlink_others", "id": 10})
+	var out := _send(server, phone, {"type": "list_games", "id": 11})
+	_check(_reply(out).get("error") == "unknown_key" and out[0].get("close"), "the other devices are out, though connected")
+	_check(not _reply(_send(server, laptop, {"type": "list_games", "id": 12})).has("error"), "...the one that asked is still in")
+	_check(Accounts.new(file).name_for_key(_key(0)) == "", "...and it's saved")
+
+	# Never more than MAX_DEVICES: the one linked first goes.
+	for i in range(Accounts.MAX_DEVICES):
+		server.accounts.use_code(server.accounts.create_code("Max", _now, 60), _key(20 + i), _now)
+	_check(server.accounts.name_for_key(_key(1)) == "", "one device too many: the oldest is out")
+	_check(server.accounts.name_for_key(_key(20)) == "Max", "...the others are in")
+
+
+# The operator's commands change accounts.json from another program while
+# the server runs: it must notice, and not write its old copy back.
+func _test_operator_while_running() -> void:
+	var server := GameServer.new(_DIR, _dictionary)
+	server.clock = func() -> float: return _now
+	var max_phone := {}
+	var eve := {}
+	_send(server, max_phone, {"type": "hello", "id": 1, "protocol": 1, "key": _key(0), "name": "Max"})
+	_send(server, eve, {"type": "hello", "id": 1, "protocol": 1, "key": _key(1), "name": "Eve"})
+	var path := _DIR.path_join("accounts.json")
+
+	var operator := Accounts.new(path)
+	operator.revoke("Eve")
+	operator.tell_server()
+	var out := _send(server, eve, {"type": "list_games", "id": 2})
+	_check(_reply(out).get("error") == "revoked" and out[0].get("close"), "revoked while connected: out at once")
+	_send(server, max_phone, {"type": "add_friend", "id": 3, "name": "Eve"})
+	_check(Accounts.new(path).is_revoked("Eve"), "...and still revoked once the server has saved")
+
+	operator = Accounts.new(path)
+	_check(operator.create_code("Nobody", _now, 60) == "", "no code for a name that doesn't exist")
+	var code := operator.create_code("max", _now, Accounts.OPERATOR_CODE_SECONDS)
+	operator.tell_server()
+	var new_phone := {}
+	_send(server, new_phone, {"type": "use_code", "id": 4, "key": _key(9), "code": code})
+	out = _send(server, new_phone, {"type": "hello", "id": 5, "protocol": 1, "key": _key(9)})
+	_check(_reply(out).get("name") == "Max", "the operator's code gives a lost account back")
+
+
 func _test_game_flow() -> void:
 	var server := GameServer.new(_DIR, _dictionary)
 	server.clock = func() -> float: return _now
@@ -231,12 +322,12 @@ func _test_game_flow() -> void:
 	_check(_reply(out).get("error") == "bad_request", "a game invites someone")
 	out = _send(server, alice, {"type": "create_game", "id": 9, "players": ["bob"]})
 	var game: String = _reply(out)["game"]
-	_check(_told(out) == ["Bob"], "Alice invites Bob; he's told")
+	_check(_told(out) == ["Alice", "Bob"], "Alice invites Bob; he's told, and her other devices")
 	_check(_status(server, clients["Bob"], game) == "invited", "...it's an invitation in his list")
 	out = _send(server, clients["Bob"], {"type": "get_game", "id": 10, "game": game})
 	_check(_reply(out).get("error") == "unknown_game", "...he can't see the game before accepting")
 	out = _send(server, clients["Bob"], {"type": "accept_invitation", "id": 11, "game": game})
-	_check(_told(out) == ["Alice"], "Bob accepts; Alice is told")
+	_check(_told(out) == ["Alice", "Bob"], "Bob accepts; Alice is told")
 	_check(_status(server, alice, game) == "playing", "...nobody left to answer: the game starts")
 
 	for name in ["Carol", "Dave", "Eve"]:
@@ -251,7 +342,7 @@ func _test_game_flow() -> void:
 	out = _send(server, clients["Dave"], {"type": "start_game", "id": 17, "game": big})
 	_check(_reply(out).get("error") == "not_creator", "only the creator starts early")
 	out = _send(server, alice, {"type": "start_game", "id": 18, "game": big})
-	_check(_told(out) == ["Dave", "Eve"] and _status(server, alice, big) == "playing", "Alice starts with Dave; Dave and Eve are told")
+	_check(_told(out) == ["Alice", "Dave", "Eve"] and _status(server, alice, big) == "playing", "Alice starts with Dave; Dave and Eve are told")
 	out = _send(server, clients["Eve"], {"type": "accept_invitation", "id": 19, "game": big})
 	_check(_reply(out).get("error") == "unknown_game", "...Eve's invitation is gone")
 	var lonely: String = _reply(_send(server, alice, {"type": "create_game", "id": 20, "players": ["Eve"]}))["game"]
@@ -285,6 +376,10 @@ func _test_game_flow() -> void:
 	var actions := []
 	for i in range(word.size()):
 		actions.append({"type": "place", "row": 4, "col": i, "tile": word[i]})
+	# And one tile given back: her hand is one short until she draws.
+	var spare := rigged.pool.tiles.find(rigged.bag.hand(0).filter(
+		func(tile: Tile) -> bool: return not word.has(rigged.pool.tiles.find(tile)))[0])
+	actions.append({"type": "discard", "tile": spare, "marked": true})
 	var live := server.session(game)
 	TurnActions.apply(live, actions)
 	var expected := live.turn_points()
@@ -292,7 +387,8 @@ func _test_game_flow() -> void:
 	_now += 30.0
 	out = _send(server, alice, {"type": "submit_turn", "id": 28, "game": game, "actions": actions, "seconds": 9999})
 	var after := server.session(game)
-	_check(not _reply(out).has("error") and _told(out) == ["Bob"], "Alice's word is accepted; Bob is told")
+	_check(not _reply(out).has("error") and _told(out) == ["Alice", "Bob"], "Alice's word is accepted; Bob is told")
+	_check(_reply(out)["game"]["hands"]["0"].size() == 13, "...and she sees her new tiles at once")
 	_check(expected > 0 and after.turns.player_score(0) == expected, "...worth what it's worth live (%d)" % expected)
 	_check(is_equal_approx(after.play_time, 30.0), "...the clock counts 30 s, not the 9999 claimed")
 	_check(after.turns.current_player_id() == 1, "...and it's Bob's turn")
@@ -311,7 +407,7 @@ func _test_game_flow() -> void:
 
 	# Ending, revoking, restarting, cleaning up.
 	out = _send(server, clients["Bob"], {"type": "end_game", "id": 29, "game": game})
-	_check(_told(out) == ["Alice"], "Bob ends the game; Alice is told")
+	_check(_told(out) == ["Alice", "Bob"], "Bob ends the game; Alice is told")
 	var games: Array = _reply(_send(server, alice, {"type": "list_games", "id": 30}))["games"]
 	var listed: Array = games.filter(func(g: Dictionary) -> bool: return g["game"] == game)
 	_check(listed.size() == 1 and listed[0]["status"] == "finished", "...it's listed as finished")

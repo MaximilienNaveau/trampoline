@@ -153,15 +153,19 @@ the implementation does:**
 
 - **The first draw is the hand limit**: 13 tiles for 2 players, 12 for 3,
   11 for 4 (9 in solo). Everyone is dealt a full hand at the start.
-- **Each turn starts by refilling** the current player's hand back up to
-  that limit from the shared bag, as far as the bag allows — never above
-  it. (A tile picked back up off the board can take a hand over the
+- **Each turn ends by refilling** the hand of the player who just played
+  back up to that limit from the shared bag, as far as the bag allows —
+  never above it — so they can think about their next move while the
+  others play (decided by Maximilien, 2026-12-25; it used to be at the
+  start of their next turn). A hand the bag was too short to fill is
+  topped up when its player's next turn starts, if tiles came back. (A tile picked back up off the board can take a hand over the
   limit; that hand then simply draws nothing.)
 - **Giving tiles back**: during their turn a player may set tiles aside
   (dragged into the "À rendre" tray beside the hand, in the game; dragged
   back out if they change their mind); when the turn ends those go back
-  into the bag at random places, and the next turn's refill replaces
-  them — so the next player never sees the new tiles.
+  into the bag at random places, then the refill replaces them.
+- **Waiting players** can arrange, sort and flip the tiles of their own
+  hand online; the board stays read-only until their turn.
 - Since tiles return to the bag, the per-player totals in the table
   (58/39/29) no longer apply, nor does the 117th "starter" tile: drawing
   is only limited by what's left in the bag. A player is out of the game
@@ -224,8 +228,17 @@ game does:**
 - **The turn can't end while a cell that held a letter when the turn
   began is empty** (framed in red). A blank ("-") tile's cell is the
   exception: taking it off shortens a word on purpose.
-- The single-row rule above applies to the letters put down from the
-  hand, not to tiles only moved on the board.
+- The single-row rule above applies to the letters added from the hand,
+  not to tiles only moved on the board, nor to swaps: a hand tile put on a
+  cell that held a letter when the turn began. So a turn may swap letters
+  in several words, on any rows, then add new letters on one row (the 2015
+  text allows swaps *"avant de poser"*, and *"poser"* is on one line).
+  Every word swapped into must still be a real word: the turn can't end
+  otherwise (see "Word validation").
+- **Swapping a green letter for the same one in yellow** is such a swap:
+  the word doesn't change, and the turn earns the 5 points the green
+  letter cost (the 1999 example counts a point *"pour réduction de 1
+  lettre verte sur la grille"*, at that version's 1 point per green).
 - Since every word starts in the first column, moved tiles must end up
   in the row's one word: TOUT slid right by three, then P, A, R put
   before it, gives PARTOUT (28) against 10 before: that turn earns +18.
@@ -253,7 +266,9 @@ and crossword have no time limit):
   game ends. (Solo, a round is one turn.)
 - The game also ends as soon as the board is complete, as in the rules.
 - **The best score wins.** On equal scores, whoever has the fewest tiles
-  left in hand wins; if that's equal too, they all win.
+  left in hand wins; if that's equal too, they all win. (Hands being
+  refilled as each turn ends, they only differ once the bag has run
+  short, or by tiles taken back off the board.)
 
 ## Word validation
 

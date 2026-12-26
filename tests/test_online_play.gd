@@ -89,6 +89,18 @@ func _initialize() -> void:
 	_check(failed.is_empty(), "...silently")
 	_check(int(play.view["online"]["turns_played"]) == 2, "...and the game shown as it is (2 turns)")
 
+	# Ann arranges her hand, then the game is rebuilt (someone played): it
+	# stays as she left it, for "Recommencer" too.
+	var session: GameSession = shown[-1]
+	session.bag.hand(0).reverse()
+	session.bag.hand(0)[0].flip()
+	var arranged := _hand_as_shown(session)
+	play.show_game(game, await ann.request("get_game", {"game": game}))
+	_check(shown[-1] != session, "the game is rebuilt")
+	_check(_hand_as_shown(shown[-1]) == arranged, "...Ann's hand still arranged as she left it")
+	shown[-1].reset_turn()
+	_check(_hand_as_shown(shown[-1]) == arranged, "...and starting the turn over keeps it so")
+
 	# A move made: a push (Bob ends the game, say) doesn't wipe it.
 	play.turn.actions.append({"type": "reset"})
 	var count := shown.size()
@@ -109,6 +121,13 @@ func _initialize() -> void:
 	else:
 		print("\n", _failures, " check(s) failed.")
 	quit(1 if _failures > 0 else 0)
+
+
+# Ann's hand as she sees it: each tile's index and face, in order.
+func _hand_as_shown(session: GameSession) -> Array:
+	return session.bag.hand(0).map(
+		func(tile: Tile) -> Array: return [session.pool.tiles.find(tile), tile.is_showing_front()]
+	)
 
 
 # A client on the test server, saving its key to its own file, in the tree

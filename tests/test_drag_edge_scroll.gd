@@ -66,6 +66,44 @@ func _run() -> void:
 	await _frames(2)
 	_check(not _scroll.is_processing(), "the edge scrolling stops with the drag")
 
+	# A board cell keeps its presses to itself (STOP): picking its tile up
+	# after the page was scrolled must not bring back an older position.
+	content.mouse_filter = Control.MOUSE_FILTER_STOP
+	_scroll.scroll_vertical = 600
+	await _frames(2)
+	_mouse(Vector2(240, 200), true)
+	content.force_drag("tile", null)
+	await _frames(10)
+	_check(_scroll.scroll_vertical == 600, "the page holds still for a tile picked up on the board")
+	_mouse(Vector2(240, 200), false)
+	await _frames(2)
+
+	# Two fingers scroll the page, wherever they are; one alone doesn't.
+	var got: Array[InputEvent] = []
+	content.gui_input.connect(got.append)
+	_finger(0, Vector2(200, 300), true)
+	_mouse(Vector2(200, 300), true)
+	_slide(0, Vector2(200, 280), -20)
+	_check(_scroll.scroll_vertical == 600, "one finger on the board doesn't scroll the page")
+	got.clear()
+	_finger(1, Vector2(300, 300), true)
+	_check(
+		got.any(func(e: InputEvent) -> bool: return e is InputEventMouseButton and e.canceled),
+		"a second finger cancels what the first one was doing"
+	)
+	got.clear()
+	_slide(0, Vector2(200, 230), -50)
+	_slide(1, Vector2(300, 250), -50)
+	_check(_scroll.scroll_vertical == 650, "two fingers moving 50 px scroll the page by 50")
+	_finger(1, Vector2(300, 250), false)
+	_slide(0, Vector2(200, 200), -30)
+	_mouse(Vector2(200, 200), false)
+	_check(got.is_empty(), "...and the board hears nothing until both are lifted")
+	_finger(0, Vector2(200, 200), false)
+	_mouse(Vector2(200, 300), true)
+	_check(not got.is_empty(), "...then one finger works on the board again")
+	_mouse(Vector2(200, 300), false)
+
 	if _failures == 0:
 		print("\nAll checks passed.")
 	else:
@@ -88,6 +126,24 @@ func _mouse(at: Vector2, pressed: Variant = null) -> void:
 	motion.global_position = at
 	motion.button_mask = MOUSE_BUTTON_MASK_LEFT if pressed != false else 0
 	root.push_input(motion)
+
+
+# Finger number `index` goes down on the screen at `at`, or lifts.
+func _finger(index: int, at: Vector2, pressed: bool) -> void:
+	var touch := InputEventScreenTouch.new()
+	touch.index = index
+	touch.position = at
+	touch.pressed = pressed
+	root.push_input(touch)
+
+
+# Finger number `index` slides to `at`, `down` pixels from where it was.
+func _slide(index: int, at: Vector2, down: float) -> void:
+	var drag := InputEventScreenDrag.new()
+	drag.index = index
+	drag.position = at
+	drag.relative = Vector2(0, down)
+	root.push_input(drag)
 
 
 # Lets `count` frames go by.

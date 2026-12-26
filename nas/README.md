@@ -14,6 +14,15 @@ from Synology, which is expected.
 - It carries its own glibc (in `lib/`, written into the program with
   `patchelf`): Godot's ARM64 build needs glibc 2.28 or newer, whatever
   DSM has.
+- *Trampoline* in DSM's main menu (administrators only, so also through
+  QuickConnect) lists the accounts and makes a code for a player who lost
+  their only device (`ui/`). `ui/accounts.cgi` checks the DSM session with
+  Synology's `authenticate.cgi`, then runs the server program's `code`.
+  - Synology doesn't document which user DSM runs such a page as. If the
+    page says it can't change the accounts, run the command below with
+    `code NAME` instead of `revoke NAME`: by SSH, or as a root task in
+    *Control Panel → Task Scheduler*, its output under *Action → View
+    Result*.
 - To shut an account out, on the NAS, as the package's user:
 
       sudo -u trampoline /var/packages/trampoline/target/bin/trampoline-server \

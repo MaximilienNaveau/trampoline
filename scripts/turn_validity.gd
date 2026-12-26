@@ -1,7 +1,8 @@
 # Whether the tiles a player has placed THIS TURN (see
 # GameSession._placed_this_turn) collectively form a legal turn, per
 # doc/RULES.md: confined to one row, and extending/starting a SINGLE word
-# rather than scattering separate letters around. A placement is never
+# rather than scattering separate letters around. Swapping a tile onto a
+# cell that already held a letter adds none, so swaps are free on any row. A placement is never
 # refused outright anymore — a player can freely place/move/take back tiles
 # all turn, and only finds out something's wrong when trying to end_turn(),
 # the same way an invalid dictionary word already works (see
@@ -16,23 +17,31 @@ extends RefCounted
 # either it sits in a row other than where the rest of this turn's tiles
 # are, or it's part of a group of letters disconnected from the rest of
 # them within that one row. Empty if the turn (so far) is entirely legal —
-# including if nothing's been placed yet.
-static func invalid_cells(board: Board, placed_this_turn: Array[Tile]) -> Array:
-	if placed_this_turn.is_empty():
-		return []
-
+# including if nothing's been placed yet. `filled_at_start` holds the cells
+# (`Vector2i(col, row)`) that had a letter when the turn began: a tile
+# placed there is a swap, and never a problem.
+static func invalid_cells(
+	board: Board, placed_this_turn: Array[Tile], filled_at_start: Array[Vector2i] = []
+) -> Array:
 	# One full pass over the whole board, collecting — per row — every cell
-	# that holds one of THIS turn's own tiles. Cheap even called often (117
+	# that holds one of THIS turn's own tiles, swaps left out. Cheap even called often (117
 	# cells at most), and avoids needing a Tile to know its own board
 	# position at all, which nothing else in this codebase needs either.
 	var rows_touched: Dictionary = {}  # row (int) -> Array of {row, col}
 	for row in range(Board.ROWS):
 		for col in range(Board.COLUMNS):
+			# Filled when the turn began: a swap, not a new letter.
+			if filled_at_start.has(Vector2i(col, row)):
+				continue
 			var tile := board.tile_at(row, col)
 			if tile != null and placed_this_turn.has(tile):
 				if not rows_touched.has(row):
 					rows_touched[row] = []
 				rows_touched[row].append({"row": row, "col": col})
+
+	# Nothing placed, or only swaps.
+	if rows_touched.is_empty():
+		return []
 
 	if rows_touched.size() > 1:
 		# Spread across more than one row: every one of this turn's own

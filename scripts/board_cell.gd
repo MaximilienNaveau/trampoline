@@ -298,7 +298,12 @@ func _gui_input(event: InputEvent) -> void:
 				board_view.begin_box(position + event.position)
 				accept_event()
 		elif not _pressed_on_tile:
-			board_view.end_box(board)
+			# Canceled: a second finger came down to scroll the page (see
+			# drag_steady_scroll.gd).
+			if event.canceled:
+				board_view.cancel_box()
+			else:
+				board_view.end_box(board)
 			accept_event()
 		elif board.tile_at(row, col) != null and event.position.distance_to(_press_position) < 6:
 			tile_flipped.emit(row, col)

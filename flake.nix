@@ -299,7 +299,7 @@
             # The package's own build number: raise it for each new
             # package of the same version, or DSM won't see an update
             # (tools/release.sh puts it back to 0001 for a new version).
-            build = "0001";
+            build = "0004";
           in
           pkgs.runCommand "trampoline-server-spk-${version}"
             {
@@ -318,7 +318,14 @@
               for lib in ld-linux-aarch64.so.1 libc.so.6 libm.so.6 libdl.so.2 libpthread.so.0 librt.so.1; do
                 cp -L ${armGlibc}/lib/$lib "$work/payload/lib/"
               done
+              # The page that opens from DSM's menu (see nas/README.md).
+              cp -r ${./nas/ui} "$work/payload/ui"
               chmod -R u+w "$work/payload"
+              chmod 755 "$work/payload/ui/accounts.cgi"
+              mkdir "$work/payload/ui/images"
+              for size in 16 24 32 48 64 72 256; do
+                magick ${./assets/icon/app_icon.png} -resize ''${size}x$size "$work/payload/ui/images/icon_$size.png"
+              done
               patchelf --set-interpreter ${target}/lib/ld-linux-aarch64.so.1 \
                 --set-rpath ${target}/lib "$work/payload/bin/trampoline-server"
               cp -r ${./nas/scripts} "$work/spk/scripts"
@@ -341,6 +348,8 @@
               support_url="https://github.com/MaximilienNaveau/trampoline/issues"
               thirdparty="yes"
               ctl_stop="yes"
+              dsmuidir="ui"
+              dsmappname="com.trampoline.accounts"
               EOF
               mkdir -p "$out"
               tar $flags -C "$work/spk" -cf "$out/trampoline-server-${version}.spk" \

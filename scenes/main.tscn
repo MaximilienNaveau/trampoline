@@ -782,7 +782,7 @@ horizontal_alignment=1
 text="Parties en cours :"
 
 [node name="Scroll" type="ScrollContainer" parent="BoxLid/Box/Hinge/Lid/CardArea/Card/Items/SavedGames" unique_id=1606703701]
-custom_minimum_size=Vector2(0, 360)
+custom_minimum_size=Vector2(0, 300)
 layout_mode=2
 horizontal_scroll_mode=0
 
@@ -790,6 +790,12 @@ horizontal_scroll_mode=0
 layout_mode=2
 size_flags_horizontal=3
 theme_override_constants/separation=6
+
+[node name="BackupLabel" type="Label" parent="BoxLid/Box/Hinge/Lid/CardArea/Card/Items/SavedGames" unique_id=613320428]
+theme_type_variation=&"InkLabel"
+layout_mode=2
+horizontal_alignment=1
+autowrap_mode=3
 
 [node name="BackButton" type="Button" parent="BoxLid/Box/Hinge/Lid/CardArea/Card/Items/SavedGames" unique_id=667260683]
 layout_mode=2
@@ -808,20 +814,28 @@ layout_mode=2
 horizontal_alignment=1
 autowrap_mode=3
 
-[node name="NameForm" type="HBoxContainer" parent="BoxLid/Box/Hinge/Lid/CardArea/Card/Items/Online" unique_id=252480752]
+[node name="NameForm" type="VBoxContainer" parent="BoxLid/Box/Hinge/Lid/CardArea/Card/Items/Online" unique_id=252480752]
 visible=false
 layout_mode=2
+theme_override_constants/separation=10
 
-[node name="NameEdit" type="LineEdit" parent="BoxLid/Box/Hinge/Lid/CardArea/Card/Items/Online/NameForm" unique_id=1021297817]
+[node name="Row" type="HBoxContainer" parent="BoxLid/Box/Hinge/Lid/CardArea/Card/Items/Online/NameForm" unique_id=613320417]
+layout_mode=2
+
+[node name="NameEdit" type="LineEdit" parent="BoxLid/Box/Hinge/Lid/CardArea/Card/Items/Online/NameForm/Row" unique_id=1021297817]
 custom_minimum_size=Vector2(0, 44)
 layout_mode=2
 size_flags_horizontal=3
 placeholder_text="Ton nom"
 max_length=20
 
-[node name="NameButton" type="Button" parent="BoxLid/Box/Hinge/Lid/CardArea/Card/Items/Online/NameForm" unique_id=91401698]
+[node name="NameButton" type="Button" parent="BoxLid/Box/Hinge/Lid/CardArea/Card/Items/Online/NameForm/Row" unique_id=91401698]
 layout_mode=2
 text="Valider"
+
+[node name="CodeButton" type="Button" parent="BoxLid/Box/Hinge/Lid/CardArea/Card/Items/Online/NameForm" unique_id=613320418]
+layout_mode=2
+text="J'ai déjà un compte"
 
 [node name="Games" type="VBoxContainer" parent="BoxLid/Box/Hinge/Lid/CardArea/Card/Items/Online" unique_id=345906055]
 visible=false
@@ -850,7 +864,7 @@ theme_override_constants/separation=6
 
 [node name="ManageButton" type="Button" parent="BoxLid/Box/Hinge/Lid/CardArea/Card/Items/Online/Games" unique_id=1392590016]
 layout_mode=2
-text="Gérer mes amis"
+text="Amis et appareils"
 
 [node name="NewGame" type="VBoxContainer" parent="BoxLid/Box/Hinge/Lid/CardArea/Card/Items/Online" unique_id=1208697360]
 visible=false
@@ -898,7 +912,7 @@ layout_mode=2
 theme_override_constants/separation=10
 
 [node name="Scroll" type="ScrollContainer" parent="BoxLid/Box/Hinge/Lid/CardArea/Card/Items/Online/Manage" unique_id=108068777]
-custom_minimum_size=Vector2(0, 300)
+custom_minimum_size=Vector2(0, 170)
 layout_mode=2
 horizontal_scroll_mode=0
 
@@ -912,6 +926,51 @@ layout_mode=2
 
 [node name="Blocked" type="VBoxContainer" parent="BoxLid/Box/Hinge/Lid/CardArea/Card/Items/Online/Manage/Scroll/Lists" unique_id=100031541]
 layout_mode=2
+
+[node name="AddDeviceButton" type="Button" parent="BoxLid/Box/Hinge/Lid/CardArea/Card/Items/Online/Manage" unique_id=613320419]
+layout_mode=2
+text="Ajouter un appareil"
+
+[node name="CodeButton" type="Button" parent="BoxLid/Box/Hinge/Lid/CardArea/Card/Items/Online/Manage" unique_id=613320420]
+layout_mode=2
+text="J'ai un code"
+
+[node name="UnlinkButton" type="Button" parent="BoxLid/Box/Hinge/Lid/CardArea/Card/Items/Online/Manage" unique_id=613320421]
+layout_mode=2
+text="Déconnecter mes autres appareils"
+
+[node name="Code" type="VBoxContainer" parent="BoxLid/Box/Hinge/Lid/CardArea/Card/Items/Online" unique_id=613320422]
+visible=false
+layout_mode=2
+theme_override_constants/separation=10
+
+[node name="Hint" type="Label" parent="BoxLid/Box/Hinge/Lid/CardArea/Card/Items/Online/Code" unique_id=613320423]
+theme_type_variation=&"InkLabel"
+layout_mode=2
+autowrap_mode=3
+
+[node name="Row" type="HBoxContainer" parent="BoxLid/Box/Hinge/Lid/CardArea/Card/Items/Online/Code" unique_id=613320424]
+layout_mode=2
+
+[node name="CodeEdit" type="LineEdit" parent="BoxLid/Box/Hinge/Lid/CardArea/Card/Items/Online/Code/Row" unique_id=613320425]
+custom_minimum_size=Vector2(0, 44)
+layout_mode=2
+size_flags_horizontal=3
+placeholder_text="Ton code"
+max_length=20
+
+[node name="CodeOkButton" type="Button" parent="BoxLid/Box/Hinge/Lid/CardArea/Card/Items/Online/Code/Row" unique_id=613320426]
+layout_mode=2
+text="Valider"
+
+[node name="UnlinkDialog" type="ConfirmationDialog" parent="BoxLid/Box/Hinge/Lid/CardArea/Card/Items/Online" unique_id=613320427]
+title="Mes autres appareils"
+initial_position=2
+size=Vector2i(320, 170)
+dialog_autowrap=true
+ok_button_text="Déconnecter"
+cancel_button_text="Annuler"
+dialog_text="Déconnecter tous tes autres appareils ? Il faudra un nouveau code pour les ajouter."
 
 [node name="EndGameDialog" type="ConfirmationDialog" parent="BoxLid/Box/Hinge/Lid/CardArea/Card/Items/Online" unique_id=322929131]
 title="Arrêter la partie"
