@@ -43,6 +43,7 @@ func _initialize() -> void:
 	_test_remove_earlier_blank_needs_no_refill()
 	_test_remove_tile_allows_middle_of_this_turns_word()
 	_test_place_tile_on_a_tile_swaps()
+	_test_swaps_on_other_rows_then_a_new_word()
 	_test_move_tile()
 	_test_move_tile_onto_a_tile_swaps()
 	_test_move_tile_to_a_different_row_is_flagged_invalid()
@@ -489,6 +490,56 @@ func _test_place_tile_on_a_tile_swaps() -> void:
 	_check(session.bag.hand(1).has(under), "the tile under it goes into the hand")
 	_check(session.turn_points() == 0, "RAISON is worth what MAISON was")
 	_check(session.can_end_turn(), "...and the turn can end")
+
+
+# The 2015 rules' "échanger des lettres entre tirage et lettres posées", then
+# placing on one line: green letters of two words swapped for the same
+# letters in yellow (+5 each), then a new word on a third row.
+func _test_swaps_on_other_rows_then_a_new_word() -> void:
+	var session := GameSession.new(2, _dictionary)
+	_play_word(session, 0, 0, "PAR")
+	_play_word(session, 1, 0, "TOUT")
+	# Turn a letter of each word green: same letter, on a tile's back.
+	for cell: Vector2i in [Vector2i(1, 0), Vector2i(1, 1)]:
+		var letter := session.board.remove(cell.y, cell.x).current_letter()
+		var green := Tile.new("Z", letter, true)
+		green.flip()
+		session.board.place(cell.y, cell.x, green)
+	session.end_turn()  # a pass, so the next turn starts from there
+	var player := session.turns.current_player_id()
+	for swap: Array in [[0, "A"], [1, "O"]]:
+		var yellow := Tile.new(swap[1], "Z", true)
+		_give_hand_tile(session, player, yellow)
+		session.place_tile(swap[0], 1, yellow)
+	_check(session.turn_points() == 10, "two green letters swapped for yellow ones: +5 each")
+	_check(session.invalid_cells().is_empty(), "swaps on two rows are legal")
+	_check(session.can_end_turn(), "...so the turn can end")
+	for i in range(4):
+		var tile := Tile.new("CHAT"[i], "Z", true)
+		_give_hand_tile(session, player, tile)
+		session.place_tile(2, i, tile)
+	_check(session.invalid_cells().is_empty(), "...even with a new word on a third row")
+	_check(session.can_end_turn(), "...and the turn can still end")
+	# A swap must leave a real word: PAR turned into PXR blocks the turn,
+	# though the new word, on another row, is fine.
+	var wrong := Tile.new("X", "Z", true)
+	_give_hand_tile(session, player, wrong)
+	var swapped_out := session.board.tile_at(0, 1)
+	session.place_tile(0, 1, wrong)
+	_check(not session.can_end_turn(), "a swap leaving a word meaningless blocks the turn")
+	_check(not session.end_turn(), "...ending it is refused")
+	var invalid := session.invalid_words()
+	_check(invalid.size() == 1 and invalid[0]["word"] == "PXR", "...and PXR is the word named")
+	# Swapped for another letter that makes a real word: PUR.
+	var other := Tile.new("U", "Z", true)
+	_give_hand_tile(session, player, other)
+	session.place_tile(0, 1, other)
+	_check(session.can_end_turn(), "a swap making another real word (PUR) is fine")
+	session.place_tile(0, 1, swapped_out)
+	var extra := Tile.new("S", "Z", true)
+	_give_hand_tile(session, player, extra)
+	session.place_tile(3, 0, extra)
+	_check(session.invalid_cells().size() == 5, "new letters on two rows: only those are framed")
 
 
 func _test_move_tile() -> void:

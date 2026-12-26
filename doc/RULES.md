@@ -228,8 +228,17 @@ game does:**
 - **The turn can't end while a cell that held a letter when the turn
   began is empty** (framed in red). A blank ("-") tile's cell is the
   exception: taking it off shortens a word on purpose.
-- The single-row rule above applies to the letters put down from the
-  hand, not to tiles only moved on the board.
+- The single-row rule above applies to the letters added from the hand,
+  not to tiles only moved on the board, nor to swaps: a hand tile put on a
+  cell that held a letter when the turn began. So a turn may swap letters
+  in several words, on any rows, then add new letters on one row (the 2015
+  text allows swaps *"avant de poser"*, and *"poser"* is on one line).
+  Every word swapped into must still be a real word: the turn can't end
+  otherwise (see "Word validation").
+- **Swapping a green letter for the same one in yellow** is such a swap:
+  the word doesn't change, and the turn earns the 5 points the green
+  letter cost (the 1999 example counts a point *"pour réduction de 1
+  lettre verte sur la grille"*, at that version's 1 point per green).
 - Since every word starts in the first column, moved tiles must end up
   in the row's one word: TOUT slid right by three, then P, A, R put
   before it, gives PARTOUT (28) against 10 before: that turn earns +18.

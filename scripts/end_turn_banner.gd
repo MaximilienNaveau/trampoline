@@ -70,7 +70,7 @@ static func refused_turn_text(session: GameSession) -> String:
 
 	if not session.invalid_cells().is_empty():
 		messages.append(
-			"Les lettres jouées ce tour doivent former un seul mot, sur une seule ligne."
+			"Les lettres ajoutées ce tour doivent former un seul mot, sur une seule ligne."
 		)
 
 	# Cells left empty that held a letter when the turn began (framed in

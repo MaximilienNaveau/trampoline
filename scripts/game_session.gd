@@ -41,7 +41,8 @@ var player_names: Array[String] = []
 # began. What `invalid_cells()` below checks against: a turn's new letters
 # go on one row, in one connected group (see doc/RULES.md) — a property of
 # ALL of this turn's tiles together, not any single placement. Tiles
-# already on the board and only moved don't count. Reset every
+# already on the board and only moved don't count, nor do those swapped
+# onto a cell that held a letter when the turn began. Reset every
 # `_start_turn()`.
 var _placed_this_turn: Array[Tile] = []
 
@@ -278,7 +279,7 @@ func invalid_words() -> Array:
 # Empty if this turn, so far, is legal on this front (independent of
 # whether a word elsewhere on the board also happens to be invalid).
 func invalid_cells() -> Array:
-	return TurnValidity.invalid_cells(board, _placed_this_turn)
+	return TurnValidity.invalid_cells(board, _placed_this_turn, turn_start.cells_to_keep_filled)
 
 
 # What the current player's score would change by, from the words alone,
