@@ -19,7 +19,7 @@
       let
         pkgs = import nixpkgs { inherit system; };
         inherit (pkgs) lib;
-        version = "5.2.0";
+        version = "5.3.0";
 
         # Building for Android needs Google's Android SDK, whose licence
         # must be accepted (and which nixpkgs marks unfree): only this
@@ -299,7 +299,7 @@
             # The package's own build number: raise it for each new
             # package of the same version, or DSM won't see an update
             # (tools/release.sh puts it back to 0001 for a new version).
-            build = "0007";
+            build = "0001";
           in
           pkgs.runCommand "trampoline-server-spk-${version}"
             {
