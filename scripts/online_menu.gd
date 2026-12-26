@@ -36,6 +36,7 @@ const _ERRORS := {
 	"too_many_accounts": "Trop de nouveaux joueurs aujourd'hui, réessaie demain.",
 	"bad_request": "Demande refusée par le serveur.",
 	"not_hello": "Connexion impossible.",
+	"too_many_saves": "Trop de parties en cours : supprimes-en.",
 	"bad_code": "Code faux, déjà utilisé ou trop ancien.",
 	# Only once I had a name: without one, the name is asked for instead.
 	"unknown_key": "Cet appareil a été déconnecté de ton compte.",

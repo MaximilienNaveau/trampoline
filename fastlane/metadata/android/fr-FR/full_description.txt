@@ -8,5 +8,5 @@ Chaque tuile a deux faces, une jaune et une verte, avec une lettre différente d
 • « Comment jouer » : les règles en petites animations
 • Dictionnaire français complet, sans connexion
 • Musique et bruitages originaux
-• Sans publicité, sans pistage ; en ligne, le serveur ne garde que votre nom, vos amis et vos parties
+• Sans publicité, sans pistage ; en ligne, le serveur ne garde que votre nom, vos amis et vos parties (y compris une sauvegarde de celles de vos appareils)
 • Logiciel libre (GPL-3.0)

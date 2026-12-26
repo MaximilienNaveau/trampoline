@@ -21,6 +21,12 @@ after its reply was lost isn't played twice. Each game is rebuilt from
 the server's view of it (`scripts/online_game.gd`). Online games are
 never saved on the device.
 
+The other games, saved on the device, are backed up on the server for a
+player who has a name there, and shared between their devices
+(`scripts/backup.gd`): on the start menu, and within 30 seconds of a change
+during a game. Played on two devices out of reach of each other, a game
+becomes two. Deleted or finished on one, it goes from the others.
+
 The Synology package: `nix build .#server-spk`, see
 [../nas/README.md](../nas/README.md), which also lists the network setup
 (DSM reverse proxy, Bbox). The reverse proxy for 20301 must accept any
@@ -70,6 +76,10 @@ godot4 --headless --path . res://scenes/server.tscn -- list --data DIR
     never leaves half a game.
   - A finished game is deleted 30 days after it ends.
 
+- `DIR/backups/<name>.json`: the games each player saved on their
+  devices, as text the server doesn't look into, and the crosswords they
+  solved.
+
 Nothing else: no IP addresses, no email, no logs of who played when.
 
 ## What it checks
@@ -82,6 +92,9 @@ Nothing else: no IP addresses, no email, no logs of who played when.
   `use_code` turns into access for one more device, 5 at most (the oldest
   goes). A device that had an account leaves it. `unlink_others` shuts out
   every device but the one asking, at once.
+- **Saved games:** 100 per account, 8192 characters each (a real one is
+  about 2000). A device says which version it replaces; if another device
+  got there first, it's refused ("save_changed").
 - **Who sees whom:** adding a friend is one-way and silent. Whether
   someone is online is only shown between mutual friends: they added each
   other, or played together. A blocked player can't invite the player who

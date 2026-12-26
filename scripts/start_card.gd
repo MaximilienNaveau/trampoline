@@ -22,6 +22,8 @@ signal saved_game_chosen(path: String)
 # `preload` loads the file once, when this script itself is loaded.
 const _BIN_ICON := preload("res://assets/textures/bin_icon.svg")
 
+# Keeps the saved games the same on the online server (see backup.gd).
+var _backup := Backup.new()
 # How many players the count buttons picked, kept until the names are
 # confirmed (see `_on_names_confirmed`).
 var _player_count := 0
@@ -37,6 +39,8 @@ var _player_count := 0
 @onready var _saved_games: Control = $SavedGames
 @onready var _saved_scroll: ScrollContainer = $SavedGames/Scroll
 @onready var _saved_list: VBoxContainer = $SavedGames/Scroll/List
+# Whether they are backed up online, or how to have them be.
+@onready var _backup_label: Label = $SavedGames/BackupLabel
 # "Jouer en ligne": friends and games on the server (see online_menu.gd).
 @onready var _online: OnlineMenu = $Online
 # The 4 name fields, indexed 0..3 to match player_id — only the first
@@ -50,6 +54,8 @@ var _player_count := 0
 
 
 func _ready() -> void:
+	_backup.synced.connect(_on_synced)
+	add_child(_backup)
 	# `Callable.bind(n)` hands the same method one extra fixed argument per
 	# button (n itself), rather than four near-identical handlers.
 	for count in range(1, 5):
@@ -88,6 +94,27 @@ func show_menu() -> void:
 		var button: Button = get_node("StartMenu/CrosswordGrid/CrosswordPuzzle%dButton" % (i + 1))
 		button.theme_type_variation = &"DoneButton" if solved.has(i) else &""
 	_show_waiting_games()
+	_sync_saves()
+
+
+# At the menu, no game is open: the saved ones may be brought up to date.
+func _sync_saves() -> void:
+	# Set by main.gd after `_ready`, hence not there.
+	_backup.client = _online.client
+	_backup.at_menu = true
+	_backup.sync()
+
+
+# Games may have come from the server, or gone: shown, whichever part of the
+# menu is up.
+func _on_synced() -> void:
+	if not _backup.at_menu:
+		return
+	_resume_button.visible = not SaveGame.saved_games().is_empty()
+	if _saved_games.visible:
+		var scrolled := _saved_scroll.scroll_vertical
+		_show_saved_games()
+		_saved_scroll.scroll_vertical = scrolled
 
 
 # "Jouer en ligne" turns orange and counts the online games waiting on me
@@ -122,6 +149,7 @@ func _on_game_updated(_game_id: String) -> void:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_RESUMED and _start_menu.visible:
 		_show_waiting_games()
+		_sync_saves()
 
 
 # Android's back (see main.gd's `_go_back`): one step back towards the
@@ -140,6 +168,7 @@ func go_back() -> bool:
 
 # Hides it all, as the lid opens on a game.
 func close() -> void:
+	_backup.at_menu = false
 	for node: Control in [$Title, $Tagline, _start_menu, _name_entry, _saved_games, _online]:
 		node.visible = false
 
@@ -156,6 +185,7 @@ func _show_saved_games() -> void:
 	if games.is_empty():
 		show_menu()
 		return
+	_backup_label.text = _backup.status()
 	# Back to the top: the game played last first.
 	_saved_scroll.scroll_vertical = 0
 	for game in games:
@@ -180,12 +210,14 @@ func _show_saved_games() -> void:
 func show_online() -> void:
 	_start_menu.visible = false
 	_online.open()
+	_sync_saves()
 
 
 # Deletes the game saved at `path`, and lists the others again.
 func _delete_saved_game(path: String) -> void:
 	DirAccess.remove_absolute(path)
 	_show_saved_games()
+	_sync_saves()
 
 
 # One game in progress (see SaveGame.saved_games) in a line: when it was

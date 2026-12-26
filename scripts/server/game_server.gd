@@ -34,6 +34,8 @@ const _GAME_REQUESTS := ["start_game", "get_game", "submit_turn", "end_game"]
 
 # The accounts and friends (see accounts.gd), in `<data_dir>/accounts.json`.
 var accounts: Accounts
+# The players' saved games (see backups.gd), in `<data_dir>/backups/`.
+var backups: Backups
 # The current time, in seconds since 1970. A `Callable` (a function kept in
 # a variable, like a C++ std::function) so tests can stand in another clock.
 var clock: Callable = Callable(Time, "get_unix_time_from_system")
@@ -50,6 +52,7 @@ var _online: Dictionary = {}
 # words with `dictionary`. Reads back every game already there.
 func _init(data_dir: String, dictionary: FrenchDictionary) -> void:
 	accounts = Accounts.new(data_dir.path_join("accounts.json"))
+	backups = Backups.new(data_dir.path_join("backups"))
 	_dictionary = dictionary
 	_games_dir = data_dir.path_join("games")
 	DirAccess.make_dir_recursive_absolute(_games_dir)
@@ -92,6 +95,8 @@ func handle(client: Dictionary, request: Variant) -> Array[Dictionary]:
 		return [_closing(_error(id, "revoked"))]
 	var name = request.get("name")
 	match type:
+		"list_saves", "get_save", "put_save":
+			return [_backup(id, me, request)]
 		"create_code":
 			var code := accounts.create_code(me, clock.call(), Accounts.DEVICE_CODE_SECONDS)
 			return [_reply(id, {"code": code})]
@@ -194,6 +199,30 @@ func _hello(client: Dictionary, request: Dictionary) -> Array[Dictionary]:
 	client["key_hash"] = key.sha256_text()
 	_online[name] = _online.get(name, 0) + 1
 	return [_reply(id, {"name": name, "protocol": PROTOCOL})]
+
+
+# My saved games (see backups.gd and the app's backup.gd):
+# "list_saves {solved}": their hashes by id, "" for a deleted one; also adds the
+# crosswords solved on this device to mine, and returns them all.
+# "get_save {save}": one game's text.
+# "put_save {save, text, was}": keeps a game, or deletes it (empty text).
+func _backup(id: Variant, me: String, request: Dictionary) -> Dictionary:
+	if request["type"] == "list_saves":
+		var solved = request.get("solved")
+		if not solved is Array:
+			return _error(id, "bad_request")
+		return _reply(id, {"saves": backups.list(me), "solved": backups.add_solved(me, solved)})
+	var save = request.get("save")
+	if not Backups.is_valid_id(save):
+		return _error(id, "bad_request")
+	if request["type"] == "get_save":
+		var kept := backups.text(me, save)
+		return _reply(id, {"text": kept}) if kept != "" else _error(id, "save_changed")
+	var text = request.get("text")
+	var was = request.get("was")
+	if not text is String or text.length() > Backups.MAX_LENGTH or not was is String:
+		return _error(id, "bad_request")
+	return _result(id, backups.put(me, save, text, was))
 
 
 # "use_code {key, code}": links the device to the account the code is for.

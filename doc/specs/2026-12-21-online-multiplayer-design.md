@@ -48,7 +48,8 @@ a game can last days. **(Maximilien)**
 - Changing one's name.
 - "Rejouer" with the same players
   online, chat.
-- Online free play / crosswords: those stay local.
+- Online free play / crosswords: those stay local (backed up on the
+  server since 2026-12-26, like the other games saved on the device).
 
 ## Anti-goals (would make it a failure even if it works)
 
@@ -206,6 +207,9 @@ refused. **(call — exact field names left to the builder)**
 | `use_code {key, code}` (before or after `hello`) | ok: this device's key is now the code's account's, say `hello` (again); `bad_code` |
 | `create_code` | `code`, for one more device; replaces the one before |
 | `unlink_others` | ok: only this device is left |
+| `list_saves {solved}` | my saved games' hashes by id ("" once deleted), and the crosswords solved on any of my devices, `solved` included |
+| `get_save {save}` | its `text`; `save_changed` (gone meanwhile) |
+| `put_save {save, text, was}` | ok (empty `text`: deleted); `save_changed` (no longer the version whose hash is `was`), `too_many_saves` |
 | `list_friends` | my friends: name, mutual, online (if mutual); and `blocked`: the names I blocked |
 | `add_friend {name}` / `remove_friend {name}` | ok, `unknown_name`, `too_many_adds` |
 | `block {name}` / `unblock {name}` | ok, `unknown_name` |

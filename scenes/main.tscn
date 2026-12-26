@@ -782,7 +782,7 @@ horizontal_alignment=1
 text="Parties en cours :"
 
 [node name="Scroll" type="ScrollContainer" parent="BoxLid/Box/Hinge/Lid/CardArea/Card/Items/SavedGames" unique_id=1606703701]
-custom_minimum_size=Vector2(0, 360)
+custom_minimum_size=Vector2(0, 300)
 layout_mode=2
 horizontal_scroll_mode=0
 
@@ -790,6 +790,12 @@ horizontal_scroll_mode=0
 layout_mode=2
 size_flags_horizontal=3
 theme_override_constants/separation=6
+
+[node name="BackupLabel" type="Label" parent="BoxLid/Box/Hinge/Lid/CardArea/Card/Items/SavedGames" unique_id=613320428]
+theme_type_variation=&"InkLabel"
+layout_mode=2
+horizontal_alignment=1
+autowrap_mode=3
 
 [node name="BackButton" type="Button" parent="BoxLid/Box/Hinge/Lid/CardArea/Card/Items/SavedGames" unique_id=667260683]
 layout_mode=2
