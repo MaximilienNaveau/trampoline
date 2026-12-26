@@ -49,8 +49,10 @@ async function makeCode(name, button) {
 
 async function start() {
   try {
-    // DSM's token for this session, which it wants with each request.
-    token = (await (await fetch("/webman/login.cgi")).json()).SynoToken || "";
+    // DSM's token for this session, which it wants with each request: from
+    // the window (see trampoline.js), or asked for if opened on its own.
+    token = decodeURIComponent(location.hash.slice(1))
+      || (await (await fetch("/webman/login.cgi")).json()).SynoToken || "";
     const names = (await ask({})).split("\n").filter(name => name);
     result.textContent = names.length ? "" : "Aucun compte.";
     for (const name of names) {

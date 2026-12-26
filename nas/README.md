@@ -14,10 +14,11 @@ from Synology, which is expected.
 - It carries its own glibc (in `lib/`, written into the program with
   `patchelf`): Godot's ARM64 build needs glibc 2.28 or newer, whatever
   DSM has.
-- *Trampoline* in DSM's main menu (administrators only, so also through
-  QuickConnect) lists the accounts and makes a code for a player who lost
+- *Trampoline* in DSM's main menu (administrators only) lists the accounts and makes a code for a player who lost
   their only device (`ui/`). `ui/accounts.cgi` checks the DSM session with
   Synology's `authenticate.cgi`, then runs the server program's `code`.
+  - It opens in a DSM window (`ui/trampoline.js`): DSM refuses to open a
+    plain link (`"type": "url"`) through QuickConnect.
   - Synology doesn't document which user DSM runs such a page as. If the
     page says it can't change the accounts, run the command below with
     `code NAME` instead of `revoke NAME`: by SSH, or as a root task in
