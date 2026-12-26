@@ -701,6 +701,7 @@ func _on_end_turn_pressed() -> void:
 	# until the next player presses "C'est moi !".
 	_input_blocker.visible = true
 	_input_blocker.grab_focus()
+	_board_view.clear_selection()
 	# Online, the server replays the turn's actions and ends it (see
 	# TurnActions). Its answer is the game's new state, or why it refused
 	# (`_online.failed`; it then shows the game as the server has it).
@@ -961,6 +962,7 @@ func _all_player_names() -> Array[String]:
 func _return_to_start_menu() -> void:
 	_start_card.show_menu()
 	_box_lid.close()
+	_board_view.clear_selection()
 	_board_view.visible = false
 	_hand_view.visible = false
 	_end_turn_button.visible = false
