@@ -534,7 +534,7 @@
                 # Every card's frames, numbered on, make the GIF's.
                 mkdir "$work/gif"
                 frame=0
-                cards=$(grep -c '^\s*"caption": "' "$work/proj/scripts/how_to_play_cards.gd")
+                cards=$(grep -c '^\s*"caption":' "$work/proj/scripts/how_to_play_cards.gd")
                 for card in $(seq 0 $((cards - 1))); do
                   echo "card $((card + 1))/$cards"
                   shot howto "$card" "$work/card$card"
