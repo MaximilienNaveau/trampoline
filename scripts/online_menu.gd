@@ -1,7 +1,8 @@
-# "Jouer en ligne", on the start card (see start_card.gd), in four pages (see
+# "Jouer en ligne", on the start card (see start_card.gd), in five pages (see
 # doc/specs/2026-12-24-online-menu-pages-design.md): my games, a new game
-# (its players, then OK), a friend picker for it, and my friends to remove,
-# block or unblock. The talking is OnlineClient's job (see
+# (its players, then OK), a friend picker for it, my friends to remove,
+# block or unblock and my devices, and a code to type to come in under an
+# account that exists already. The talking is OnlineClient's job (see
 # online_client.gd); this only shows its answers and sends what the player
 # picks. Opening a game is main.gd's, told through `game_opened`.
 class_name OnlineMenu
@@ -35,6 +36,9 @@ const _ERRORS := {
 	"too_many_accounts": "Trop de nouveaux joueurs aujourd'hui, réessaie demain.",
 	"bad_request": "Demande refusée par le serveur.",
 	"not_hello": "Connexion impossible.",
+	"bad_code": "Code faux, déjà utilisé ou trop ancien.",
+	# Only once I had a name: without one, the name is asked for instead.
+	"unknown_key": "Cet appareil a été déconnecté de ton compte.",
 }
 
 # The bin on a game's row (the same as the saved games', see start_card.gd).
@@ -56,12 +60,16 @@ var _creating := false
 @onready var _status: Label = $Status
 # Asked once, the first time this device goes online.
 @onready var _name_form: Control = $NameForm
-@onready var _name_edit: LineEdit = $NameForm/NameEdit
-# The four pages; one shows at a time (see `_show_page`).
+@onready var _name_edit: LineEdit = $NameForm/Row/NameEdit
+# The five pages; one shows at a time (see `_show_page`).
 @onready var _games_page: Control = $Games
 @onready var _new_game_page: Control = $NewGame
 @onready var _picker_page: Control = $Picker
 @onready var _manage_page: Control = $Manage
+@onready var _code_page: Control = $Code
+@onready var _code_edit: LineEdit = $Code/Row/CodeEdit
+@onready var _code_button: Button = $Code/Row/CodeOkButton
+@onready var _add_device_button: Button = $Manage/AddDeviceButton
 @onready var _game_rows: VBoxContainer = $Games/Scroll/Rows
 @onready var _player_rows: VBoxContainer = $NewGame/Players
 @onready var _plus_button: Button = $NewGame/PlusButton
@@ -77,15 +85,24 @@ var _creating := false
 # ConfirmationDialog is a small popup window with OK and Cancel buttons; it
 # isn't laid out by the VBoxContainer it sits in.
 @onready var _end_dialog: ConfirmationDialog = $EndGameDialog
+# The same, before my other devices are shut out.
+@onready var _unlink_dialog: ConfirmationDialog = $UnlinkDialog
 
 
 func _ready() -> void:
 	_back_button.pressed.connect(go_back)
 	_ok_button.pressed.connect(_create_game)
 	_end_dialog.confirmed.connect(func() -> void: _act("end_game", {"game": _ending}))
-	$NameForm/NameButton.pressed.connect(_on_name_chosen)
+	$NameForm/Row/NameButton.pressed.connect(_on_name_chosen)
 	# `text_submitted`: Enter pressed in a LineEdit (the text is ignored).
 	_name_edit.text_submitted.connect(_on_name_chosen.unbind(1))
+	$NameForm/CodeButton.pressed.connect(_open_code_page)
+	$Manage/CodeButton.pressed.connect(_open_code_page)
+	_code_button.pressed.connect(_on_code_typed)
+	_code_edit.text_submitted.connect(_on_code_typed.unbind(1))
+	_add_device_button.pressed.connect(_add_device)
+	$Manage/UnlinkButton.pressed.connect(_unlink_dialog.popup_centered)
+	_unlink_dialog.confirmed.connect(_act.bind("unlink_others", {}))
 	_filter_edit.text_submitted.connect(_on_filter_submitted.unbind(1))
 	$Games/NewGameButton.pressed.connect(_start_new_game)
 	$Games/ManageButton.pressed.connect(_show_page.bind(_manage_page))
@@ -121,7 +138,7 @@ func open() -> void:
 # Shows `page` (null: none, while connecting or asking a name) and the
 # bottom buttons that go with it.
 func _show_page(page: Control) -> void:
-	for each: Control in [_games_page, _new_game_page, _picker_page, _manage_page]:
+	for each: Control in [_games_page, _new_game_page, _picker_page, _manage_page, _code_page]:
 		each.visible = each == page
 	_back_button.text = "Annuler" if page == _new_game_page else "Retour"
 	_ok_button.visible = page == _new_game_page
@@ -137,12 +154,22 @@ func _notification(what: int) -> void:
 
 
 # "Retour"/"Annuler", and Android's back (see StartCard.go_back): the
-# picker leads back to the new game, the other pages to the games, and
+# picker leads back to the new game, the code to where it was opened from
+# (the name prompt if I have no account), the other pages to the games, and
 # the games page (or no page: the name prompt, an error) out of "Jouer en
-# ligne". Back with the end-game question open just closes it.
+# ligne". Back with a question open just closes it.
 func go_back() -> void:
 	if _end_dialog.visible:
 		_end_dialog.hide()
+	elif _unlink_dialog.visible:
+		_unlink_dialog.hide()
+	elif _code_page.visible:
+		if client.saved_name() == "":
+			_show_page(null)
+			_show_connection("unknown_key")
+		else:
+			_show_status(_name_line())
+			_show_page(_manage_page)
 	elif _picker_page.visible:
 		_show_new_game()
 	elif _new_game_page.visible or _manage_page.visible:
@@ -156,11 +183,55 @@ func _on_name_chosen() -> void:
 	_show_connection(await client.connect_as(_name_edit.text.strip_edges()))
 
 
+# "J'ai déjà un compte" on the name prompt, "J'ai un code" on the friends
+# page: the page to type a code on.
+func _open_code_page() -> void:
+	var hint := "Le code vient de ton autre appareil : "
+	hint += "Jouer en ligne, Amis et appareils, Ajouter un appareil."
+	if client.saved_name() != "":
+		hint += "\nCet appareil quittera le compte « %s » et ses parties." % client.saved_name()
+	$Code/Hint.text = hint
+	_code_edit.text = ""
+	_name_form.visible = false
+	_show_status("Relier cet appareil à un compte")
+	_show_page(_code_page)
+
+
+# "Valider" on the code page: in under the code's account, or why not (the
+# page stays, to try again).
+func _on_code_typed() -> void:
+	# Enter pressed again while the first try is on its way.
+	if _code_button.disabled:
+		return
+	_code_button.disabled = true
+	var error := await client.use_code(_code_edit.text)
+	_code_button.disabled = false
+	if error == "":
+		_show_connection("")
+	else:
+		_show_error(error)
+
+
+# "Ajouter un appareil": a new code, shown on the status line.
+func _add_device() -> void:
+	_add_device_button.disabled = true
+	var reply := await client.request("create_code")
+	_add_device_button.disabled = false
+	if reply.has("error"):
+		_show_error(reply["error"])
+	else:
+		var how := "Sur l'autre appareil : Jouer en ligne, J'ai déjà un compte, puis"
+		_show_status("%s\n%s\n(10 minutes, une seule fois)" % [how, reply["code"]])
+
+
 # After a hello: `error` "" means in, "unknown_key" means no name yet,
 # anything else what went wrong (a refused name keeps the prompt up).
 func _show_connection(error: String) -> void:
 	_name_form.visible = error in ["unknown_key", "bad_name", "name_taken"]
-	if error == "unknown_key":
+	if error == "unknown_key" and client.saved_name() != "":
+		# Shut out from another device: a new name, or a code to come back.
+		_show_error(error)
+	elif error == "unknown_key":
 		_show_status("Ton nom de joueur :")
 	elif error != "":
 		_show_error(error)
@@ -210,7 +281,7 @@ func _name_line() -> String:
 # background: list again, if on screen. No page shown means the connection
 # had failed (see `_show_connection`): it is tried again from the start.
 func _on_game_updated(_game_id: String) -> void:
-	if not visible or _name_form.visible:
+	if not visible or _name_form.visible or _code_page.visible:
 		return
 	var pages: Array[Control] = [_games_page, _new_game_page, _picker_page, _manage_page]
 	if pages.any(func(page: Control) -> bool: return page.visible):
@@ -331,7 +402,7 @@ func _friend_line(friend: Dictionary) -> String:
 	return friend["name"] if state == "" else "%s · %s" % [friend["name"], state]
 
 
-# "Gérer mes amis": every friend, each with "Retirer" and "Bloquer".
+# "Amis et appareils": every friend, each with "Retirer" and "Bloquer".
 func _show_friends() -> void:
 	_clear(_friend_rows)
 	for friend in sorted_friends(_friends, ""):

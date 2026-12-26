@@ -4,6 +4,7 @@
 #   godot4 --headless --path . res://scenes/server.tscn -- serve [--port 47300] [--data DIR]
 #   godot4 --headless --path . res://scenes/server.tscn -- revoke NAME [--data DIR]
 #   godot4 --headless --path . res://scenes/server.tscn -- list [--data DIR]
+#   godot4 --headless --path . res://scenes/server.tscn -- code NAME [--data DIR]
 #
 # Everything after `--` is for this script (Godot keeps the rest). Only the
 # networking is here: each message is handed to GameServer (see
@@ -51,16 +52,33 @@ func _ready() -> void:
 				get_tree().quit(1)
 		"revoke":
 			var name: String = args[1] if args.size() > 1 else ""
-			var revoked := Accounts.new(data.path_join("accounts.json")).revoke(name)
-			if not revoked:
+			var accounts := Accounts.new(data.path_join("accounts.json"))
+			var revoked := accounts.revoke(name)
+			if revoked:
+				accounts.tell_server()
+			else:
 				printerr("no such account: " + name)
 			get_tree().quit(0 if revoked else 1)
+		"code":
+			# For a player who lost their only device: what they type in
+			# "J'ai déjà un compte" on the new one. nas/ui/accounts.cgi reads
+			# this line.
+			var name: String = args[1] if args.size() > 1 else ""
+			var accounts := Accounts.new(data.path_join("accounts.json"))
+			var now := Time.get_unix_time_from_system()
+			var code := accounts.create_code(name, now, Accounts.OPERATOR_CODE_SECONDS)
+			if code != "":
+				accounts.tell_server()
+				print("code: " + code)
+			else:
+				printerr("no such account: " + name)
+			get_tree().quit(0 if code != "" else 1)
 		"list":
 			for name in Accounts.new(data.path_join("accounts.json")).names():
 				print(name)
 			get_tree().quit()
 		_:
-			printerr("usage: -- serve [--port N] [--data DIR] | revoke NAME | list")
+			printerr("usage: -- serve [--port N] [--data DIR] | revoke NAME | code NAME | list")
 			get_tree().quit(1)
 
 
@@ -115,12 +133,16 @@ func _process(delta: float) -> void:
 
 
 # Sends what GameServer returned (see GameServer.handle): to this
-# connection, or to every open connection of a player.
+# connection, or to every other open connection of a player.
 func _send_all(connection: Dictionary, outputs: Array[Dictionary]) -> void:
 	for output in outputs:
 		var text := JSON.stringify(output["msg"])
 		if output.has("to_user"):
 			for other in _connections:
+				# `is_same`: this very connection (`==` would compare the
+				# contents of the two Dictionaries).
+				if is_same(other, connection):
+					continue
 				if other["client"].get("name") == output["to_user"]:
 					other["peer"].send_text(text)
 		else:

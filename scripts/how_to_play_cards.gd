@@ -305,7 +305,7 @@ const CARDS := [
 			{"page": [], "buttons": ["Jouer en ligne"], "press": "Jouer en ligne"},
 			{
 				"page": ["Ton nom : Alice"],
-				"buttons": ["Nouvelle partie", "Gérer mes amis"],
+				"buttons": ["Nouvelle partie", "Amis et appareils"],
 				"press": "Nouvelle partie"
 			},
 			{"page": ["Alice (toi)"], "buttons": ["+"], "press": "+"},

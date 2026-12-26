@@ -7,6 +7,10 @@
 # file doesn't let anyone in. Names are unique whatever their case: each
 # account is kept under its lower-cased name.
 #
+# An account can have several devices, each with its own key. A new one is
+# let in by a one-time code, asked for on a device already in, or by the
+# operator for a player who lost their only one (server.gd's `code`).
+#
 # Friends: adding someone is one-way and silent; two players are mutual
 # friends once each has the other in their list (playing a game together
 # does both at once, see `befriend`). Only mutual friends see whether the
@@ -23,6 +27,16 @@ const MAX_NEW_PER_DAY := 50
 const MAX_ADDS_PER_DAY := 30
 # Players invited into games a day per account.
 const MAX_INVITES_PER_DAY := 30
+# Devices an account may have: linking one more drops the oldest.
+const MAX_DEVICES := 5
+# How long a code works: 10 minutes when asked for on a device, a day when
+# the operator has to send it to the player.
+const DEVICE_CODE_SECONDS := 600.0
+const OPERATOR_CODE_SECONDS := 24 * 3600.0
+# A code's characters: 32 of them, without 0, O, 1 and I, easily mistaken.
+# 10 characters make 32^10, about 10^15 codes: too many to guess in a day.
+const _CODE_LETTERS := "23456789ABCDEFGHJKLMNPQRSTUVWXYZ"
+const _CODE_LENGTH := 10
 
 # What a name may be: 2 to 20 letters (accents and other alphabets
 # included: `\p{L}`), digits (`\p{N}`), spaces or dashes, starting and
@@ -32,12 +46,19 @@ static var _name_pattern := RegEx.create_from_string("^[\\p{L}\\p{N}][\\p{L}\\p{
 static var _key_pattern := RegEx.create_from_string("^[0-9a-f]{64}$")
 
 var _path: String
-# Lower-cased name -> {"name", "key_hash", "friends": [lower-cased names],
+# The file whose presence says that another program (the operator's
+# commands) changed the accounts (see `tell_server`).
+var _changed_path: String
+# Lower-cased name -> {"name", "key_hash", "other_keys": [the hashes of the
+# other devices' keys, oldest first; absent if none], "friends": [lower-cased names],
 # "blocked": [lower-cased names], "revoked", "created_at", "day",
 # "adds", "invites"} ("day" is the date "adds" and "invites" count for).
 var _accounts: Dictionary = {}
 # Key hash -> lower-cased name, to find an account from its key.
 var _by_key: Dictionary = {}
+# Lower-cased name -> {"hash", "until"}: the code that lets one more device
+# into that account (its SHA-256), and when it stops working.
+var _codes: Dictionary = {}
 # {"day", "count"}: accounts created that day.
 var _new_today: Dictionary = {"day": "", "count": 0}
 
@@ -45,18 +66,91 @@ var _new_today: Dictionary = {"day": "", "count": 0}
 # Reads the accounts from `path` (none if the file doesn't exist yet).
 func _init(path: String) -> void:
 	_path = path
-	var data = JSON.parse_string(FileAccess.get_file_as_string(path)) if FileAccess.file_exists(path) else null
+	_changed_path = path + ".changed"
+	_load()
+
+
+# Reads everything from `_path`, forgetting what was in memory.
+func _load() -> void:
+	var data = null
+	if FileAccess.file_exists(_path):
+		data = JSON.parse_string(FileAccess.get_file_as_string(_path))
 	if data is Dictionary:
 		_accounts = data.get("accounts", {})
 		_new_today = data.get("new_today", _new_today)
+		_codes = data.get("codes", {})
+	_by_key.clear()
 	for key in _accounts:
-		_by_key[_accounts[key]["key_hash"]] = key
+		for key_hash in _key_hashes(_accounts[key]):
+			_by_key[key_hash] = key
+
+
+# Tells a running server that this program just changed the accounts: it
+# keeps its own copy in memory, and would write it back over the change.
+func tell_server() -> void:
+	# Opening a file for writing creates it; it is closed when `file` goes
+	# out of scope (like a C++ std::ofstream).
+	var file := FileAccess.open(_changed_path, FileAccess.WRITE)
+	if file == null:
+		push_error("can't write " + _changed_path)
+
+
+# Reads the accounts again if another program changed them (see
+# `tell_server`). The server calls this before each message.
+func reload_if_changed() -> void:
+	if FileAccess.file_exists(_changed_path):
+		# Removed first: a change made while reading is then read next time.
+		DirAccess.remove_absolute(_changed_path)
+		_load()
 
 
 # The name of the account whose device key is `key`, or "" if none.
 func name_for_key(key: String) -> String:
 	var key_hash := key.sha256_text()
 	return _accounts[_by_key[key_hash]]["name"] if _by_key.has(key_hash) else ""
+
+
+# A new code letting one more device into `name`'s account, for `seconds`
+# from `now`; it replaces the one before. "" if there's no such account.
+func create_code(name: String, now: float, seconds: float) -> String:
+	if not _accounts.has(name.to_lower()):
+		return ""
+	var code := ""
+	# One random byte (0 to 255) per character; 256 is a multiple of 32, so
+	# `%` favours none.
+	for byte in Crypto.new().generate_random_bytes(_CODE_LENGTH):
+		code += _CODE_LETTERS[byte % _CODE_LETTERS.length()]
+	_codes[name.to_lower()] = {"hash": code.sha256_text(), "until": now + seconds}
+	_save()
+	return code.insert(5, "-")
+
+
+# Links the device whose key is `key` to the account `code` is for, taking
+# it off the account it had, if any. Returns false if the code is wrong,
+# used or too old. `key` must already be checked (`is_valid_key`).
+func use_code(code: String, key: String, now: float) -> bool:
+	# However it was typed: any case, with or without the dash.
+	var code_hash := code.to_upper().replace("-", "").replace(" ", "").sha256_text()
+	for name in _codes:
+		if _codes[name]["hash"] == code_hash and now <= _codes[name]["until"]:
+			_codes.erase(name)
+			_link(key.sha256_text(), name)
+			_save()
+			return true
+	return false
+
+
+# Leaves `me`'s account only the device whose key hash is `key_hash`: the
+# others are shut out, and a code not used yet stops working.
+func unlink_others(me: String, key_hash: String) -> void:
+	_set_keys(me.to_lower(), [key_hash])
+	_codes.erase(me.to_lower())
+	_save()
+
+
+# Whether the device whose key hash is `key_hash` is one of `me`'s.
+func has_device(me: String, key_hash: String) -> bool:
+	return _by_key.get(key_hash) == me.to_lower()
 
 
 # A new account named `name` for the device key `key`, created at `now`
@@ -213,6 +307,37 @@ static func is_valid_key(key: Variant) -> bool:
 	return key is String and _key_pattern.search(key) != null
 
 
+# The hashes of all of `account`'s device keys, oldest first. "key_hash" is
+# "" when its only device went to another account (see `_link`).
+static func _key_hashes(account: Dictionary) -> Array:
+	var hashes: Array = [account["key_hash"]] + account.get("other_keys", [])
+	return hashes.filter(func(key_hash: String) -> bool: return key_hash != "")
+
+
+# Makes `hashes` the device keys of the account kept under `name`
+# (lower-cased). The first stays in "key_hash", the only one that servers
+# before 5.2.0-0003 read.
+func _set_keys(name: String, hashes: Array) -> void:
+	for old in _key_hashes(_accounts[name]):
+		_by_key.erase(old)
+	_accounts[name]["key_hash"] = "" if hashes.is_empty() else hashes[0]
+	_accounts[name]["other_keys"] = hashes.slice(1)
+	for key_hash in hashes:
+		_by_key[key_hash] = name
+
+
+# Makes the device whose key hash is `key_hash` the newest of the account
+# kept under `name` (lower-cased), and of no other account.
+func _link(key_hash: String, name: String) -> void:
+	if _by_key.has(key_hash):
+		var had: String = _by_key[key_hash]
+		var kept := _key_hashes(_accounts[had])
+		kept.erase(key_hash)
+		_set_keys(had, kept)
+	# `slice(-n)`: the last n, like Python's [-n:].
+	_set_keys(name, (_key_hashes(_accounts[name]) + [key_hash]).slice(-MAX_DEVICES))
+
+
 # Puts `b` in `a`'s friends, once.
 func _add(a: String, b: String) -> void:
 	var friends: Array = _account(a)["friends"]
@@ -252,6 +377,6 @@ func _save() -> void:
 	if file == null:
 		push_error("can't write " + _path)
 		return
-	file.store_string(JSON.stringify({"accounts": _accounts, "new_today": _new_today}))
+	file.store_string(JSON.stringify({"accounts": _accounts, "new_today": _new_today, "codes": _codes}))
 	file.close()
 	DirAccess.rename_absolute(_path + ".tmp", _path)

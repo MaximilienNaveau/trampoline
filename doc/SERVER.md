@@ -40,10 +40,16 @@ godot4 --headless --path . res://scenes/server.tscn -- serve --port 47300 --data
 # Shut an account out (an offensive name, an abuser). The name stays taken.
 godot4 --headless --path . res://scenes/server.tscn -- revoke NAME --data DIR
 
+# A code for a player who lost their only device: 24 hours, once.
+godot4 --headless --path . res://scenes/server.tscn -- code NAME --data DIR
+
 # Every account, the revoked ones marked.
 godot4 --headless --path . res://scenes/server.tscn -- list --data DIR
 ```
 
+- `revoke` and `code` work while the server runs: they leave
+  `accounts.json.changed` next to the accounts, which makes the server read
+  them again before the next message.
 - `--port` defaults to 47300.
 - `--data` defaults to `user://server`, which on Linux is
   `~/.local/share/godot/app_userdata/trampoline/server`.
@@ -53,9 +59,9 @@ godot4 --headless --path . res://scenes/server.tscn -- list --data DIR
 
 ## What it stores
 
-- `DIR/accounts.json`: each account's name, the SHA-256 of its device
-  key (never the key itself), its friends and blocked names, and today's
-  counters for the limits below.
+- `DIR/accounts.json`: each account's name, the SHA-256 of its devices'
+  keys (never the keys themselves), its friends and blocked names, today's
+  counters for the limits below, and the SHA-256 of the codes not used yet.
 - `DIR/games/<id>.json`: one file per game: who plays, its state, when it
   last changed.
   - Games are written to a temporary file and then renamed, so a crash
@@ -70,6 +76,10 @@ Nothing else: no IP addresses, no email, no logs of who played when.
   new key also needs a name, which creates its account. A client with
   another protocol number is told to update, and a revoked account is
   turned away.
+- **Several devices:** `create_code` gives a code (10 minutes, once) that
+  `use_code` turns into access for one more device, 5 at most (the oldest
+  goes). A device that had an account leaves it. `unlink_others` shuts out
+  every device but the one asking, at once.
 - **Who sees whom:** adding a friend is one-way and silent. Whether
   someone is online is only shown between mutual friends: they added each
   other, or played together. A blocked player can't invite the player who

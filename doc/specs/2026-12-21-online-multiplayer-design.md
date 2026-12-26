@@ -46,7 +46,7 @@ a game can last days. **(Maximilien)**
 - Invite links / deep links, QR codes, an admin page in DSM (not needed
   without operator invites).
 - Changing one's name.
-- Moving your games to another device, "Rejouer" with the same players
+- "Rejouer" with the same players
   online, chat.
 - Online free play / crosswords: those stay local.
 
@@ -161,7 +161,13 @@ a game can last days. **(Maximilien)**
 - On first use of online play, the app makes a random 32-byte key (64
   hex characters, `Crypto.generate_random_bytes`), keeps it in `user://`,
   and asks for a name. The key is the account; the server keeps only its
-  SHA-256 hash. Losing the device loses the account (accepted).
+  SHA-256 hash.
+- **Several devices (2026-12-26)**: each has its own key. One already in
+  shows a code (10 minutes, once) to type on the new one; a player who
+  lost their only device gets one from the operator (24 hours, once), made
+  on a page in DSM. **(Maximilien)** At most 5 devices; a device
+  can shut the others out. The protocol number stays 1: older apps work
+  as before. **(call)**
 - **Names**: 2 to 20 letters (accents included), digits, spaces or
   dashes, starting and ending with a letter or digit; unique regardless of
   case ("Max" and "max" are the same name). Never changed. **(call)**
@@ -197,6 +203,9 @@ refused. **(call — exact field names left to the builder)**
 | Request | Reply |
 |---|---|
 | `hello {protocol, key, name?}` | `ok {name}`; `update_required`; `unknown_key` (no account: send again with a name); `bad_name`, `name_taken`, `too_many_accounts` (creating one); `revoked` |
+| `use_code {key, code}` (before or after `hello`) | ok: this device's key is now the code's account's, say `hello` (again); `bad_code` |
+| `create_code` | `code`, for one more device; replaces the one before |
+| `unlink_others` | ok: only this device is left |
 | `list_friends` | my friends: name, mutual, online (if mutual); and `blocked`: the names I blocked |
 | `add_friend {name}` / `remove_friend {name}` | ok, `unknown_name`, `too_many_adds` |
 | `block {name}` / `unblock {name}` | ok, `unknown_name` |

@@ -42,7 +42,7 @@ every page. Only one page shows at a time.
      name (the server answers "Aucun joueur de ce nom." if there is
      none). The friend then appears in the list;
    - "Retour" goes back to page 2.
-4. **Gérer mes amis**:
+4. **Amis et appareils** ("Gérer mes amis" until 2026-12-26; also my devices):
    - one row per friend ("Léa · en ligne"), with "Retirer" and
      "Bloquer";
    - "Bloqués :" and one row per blocked name with "Débloquer";

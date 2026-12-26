@@ -85,6 +85,20 @@ func connect_as(wanted_name: String = "") -> String:
 	return ""
 
 
+# Links this device to the account `code` was made for (on another device,
+# or by the server's operator), leaving the one it had, and comes in under
+# that name. Returns "" once in, else the error code ("bad_code"…).
+func use_code(code: String) -> String:
+	# "unknown_key" is fine: a new device, connected but with no account.
+	var error := await connect_as()
+	if not error in ["", "unknown_key"]:
+		return error
+	var reply := await request("use_code", {"key": _key, "code": code})
+	if reply.has("error"):
+		return reply["error"]
+	return await connect_as()
+
+
 # Opens `_socket` to `url`, giving up after `timeout_seconds`. A server
 # name with several addresses gets them one at a time, IPv6 first, each
 # for ATTEMPT_SECONDS: at home, behind the Bbox, the public IPv4 address
